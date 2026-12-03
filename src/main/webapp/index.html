@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IBM i IAS Log and GSKit</title>
+    <style>
+        :root {
+            --primary: #0f62fe;
+            --primary-hover: #0353e9;
+            --primary-light: #edf5ff;
+            --bg: #f4f7fb;
+            --card-bg: #ffffff;
+            --text-main: #161616;
+            --text-secondary: #525252;
+            --border: #e0e0e0;
+            --border-subtle: #f0f0f0;
+            --success-bg: #defbe6;
+            --success-text: #0e6027;
+            --warning-bg: #fff8e1;
+            --warning-border: #f1c21b;
+            --warning-text: #8a6d00;
+            --alert-bg: #fff1f1;
+            --alert-border: #da1e28;
+            --alert-text: #750e13;
+            --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: var(--bg); color: var(--text-main); padding: 28px 16px; line-height: 1.5; }
+        .container { max-width: 1120px; margin: 0 auto; }
+        
+        .header { margin-bottom: 20px; }
+        .header h1 { font-size: 1.85rem; font-weight: 700; color: #121619; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .header .badge { font-size: 0.75rem; background: var(--primary); color: white; padding: 3px 8px; border-radius: 12px; font-weight: 600; }
+        .header p { color: var(--text-secondary); margin-top: 4px; font-size: 0.95rem; }
+
+        .search-card { background: var(--card-bg); border-radius: 8px; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid var(--border); margin-bottom: 24px; }
+        
+        .search-mode-tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }
+        .tab-btn { background: transparent; border: none; padding: 7px 14px; font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); cursor: pointer; border-radius: 4px; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px; }
+        .tab-btn::before { content: ""; width: 12px; height: 12px; flex: 0 0 12px; box-sizing: border-box; border: 2px solid var(--text-secondary); border-radius: 50%; background: transparent; transition: all 0.2s; }
+        .tab-btn:hover::before { border-color: var(--primary); }
+        .tab-btn.active { background: var(--primary-light); color: var(--primary); }
+        .tab-btn.active::before { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 2px var(--primary-light); }
+
+        .mode-guidance { background: #f0f7ff; border: 1px solid #bae0ff; border-left: 4px solid #0f62fe; border-radius: 6px; padding: 12px 16px; margin-bottom: 14px; font-size: 0.88rem; color: #1e293b; }
+        .mode-guidance-title { font-weight: 700; color: #0043ce; font-size: 0.9rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+        .mode-warning { display: none; background: #fff4e5; border: 1px solid #ff832b; border-left: 4px solid #ff832b; border-radius: 6px; padding: 10px 14px; margin: 10px 0 4px; font-size: 0.88rem; color: #8a3b00; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .mode-warning.show { display: flex; }
+        .mode-warning button { background: #ff832b; color: #fff; border: none; border-radius: 4px; padding: 6px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .mode-warning button:hover { background: #e06a10; }
+
+        .input-group { margin-bottom: 14px; }
+        label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: var(--text-main); }
+        textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.92rem; font-family: var(--font-mono); outline: none; transition: border-color 0.2s; resize: vertical; }
+        textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(15,98,254,0.15); }
+        
+        .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+        .samples span { font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; }
+        .sample-btn { background: var(--primary-light); color: var(--primary); border: 1px solid #c9deff; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; font-family: var(--font-mono); font-weight: 500; transition: all 0.15s; }
+        .sample-btn:hover { background: #d0e2ff; }
+
+        .btn-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+        .btn-primary { background: var(--primary); color: #fff; border: none; padding: 10px 22px; border-radius: 6px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: #e0e0e0; color: #161616; border: none; padding: 10px 16px; border-radius: 6px; font-size: 0.95rem; font-weight: 500; cursor: pointer; }
+        .btn-secondary:hover { background: #d1d1d1; }
+
+        .results-container { display: flex; flex-direction: column; gap: 18px; margin-bottom: 24px; }
+        .result-card { background: var(--card-bg); border-radius: 8px; padding: 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-left: 5px solid var(--primary); border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+        .result-card.gsk-card { border-left-color: #8a3ffc; }
+        .result-card.admin3-card { border-left-color: #1192e8; }
+
+        .result-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+        .result-title { font-size: 1.2rem; font-weight: 700; color: #0f172a; }
+        .result-sub { font-size: 0.85rem; color: var(--text-secondary); margin-top: 3px; font-family: var(--font-mono); }
+        .result-badge { background: #e0e0e0; padding: 3px 9px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-gsk { background: #f3e8ff; color: #6929c4; }
+        .badge-admin3 { background: #e0f2fe; color: #0369a1; }
+        .badge-keyword { background: #edf5ff; color: #0043ce; }
+
+        .decomp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .decomp-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; }
+        .decomp-label { font-size: 0.72rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 700; letter-spacing: 0.5px; }
+        .decomp-val { font-size: 0.95rem; font-weight: 700; margin-top: 3px; color: #0f62fe; font-family: var(--font-mono); }
+        .decomp-sub { font-size: 0.82rem; color: #4b5563; margin-top: 2px; }
+
+        .explanation-box { background: var(--success-bg); border: 1px solid #a7f3d0; border-radius: 6px; padding: 14px 18px; margin-top: 14px; }
+        .explanation-box.warning-tone { background: var(--warning-bg); border-color: #fde68a; }
+        .explanation-title { font-weight: 700; font-size: 0.82rem; color: var(--success-text); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px; }
+        .explanation-box.warning-tone .explanation-title { color: var(--warning-text); }
+        .explanation-text { font-size: 0.95rem; color: #1e293b; }
+
+        .link-scroll-btn { flex: none; width: 92px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #f2f4f8; color: #525252; border: 2px solid #c6c6c6; border-radius: 12px; cursor: pointer; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.5px; }
+        .link-scroll-btn:hover { border-color: #0f62fe; }
+        .link-scroll-btn.on { background: #0f62fe; color: #fff; border-color: #0f62fe; }
+        /* Compare layout while the two logs are locked: hide everything except the two logs */
+        body.compare-mode #modeGuidance, body.compare-mode #inputLabel, body.compare-mode #sampleRow, body.compare-mode .btn-row,
+        body.compare-mode #results .result-header, body.compare-mode #results .decoded-label { display: none; }
+        body.compare-mode .input-group { margin-bottom: 8px; }
+        body.compare-mode .decoded-log-box, body.compare-mode .src-log-box { height: 36vh; min-height: 240px; }
+        body.compare-mode #symptomInput { display: none; }
+        body.compare-mode .src-log-box { display: block; }
+        body.compare-mode #results .result-card { padding: 10px 16px; }
+        .compare-hint { display: none; flex: 1; min-width: 0; font-size: 0.85rem; color: var(--text-secondary); align-self: center; }
+        body.compare-mode .compare-hint { display: block; }
+        .ias-errors { margin-top: 20px; padding-top: 14px; border-top: 2px solid #e5e7eb; }
+        .ias-errors-title { font-size: 1.05rem; font-weight: 700; color: #a2191f; }
+        .ias-errors-sub { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 4px; }
+        .explanation-box.ias-err { overflow: hidden; }
+        .ias-err-head { font-family: var(--font-mono); font-weight: 700; font-size: 0.92rem; color: var(--success-text); margin-bottom: 6px; overflow-x: auto; white-space: nowrap; }
+        .explanation-box.warning-tone .ias-err-head { color: var(--warning-text); }
+        .ias-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; padding: 3px 0; font-size: 0.9rem; color: #1e293b; }
+        .ias-row > span { font-weight: 600; color: #525252; }
+        .ias-row > div { min-width: 0; overflow-x: auto; }
+        .ias-row code { font-family: var(--font-mono); font-size: 0.86rem; }
+        .src-log-box { display: none; position: relative; background: #f8fafc; color: #161616; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.6; padding: 14px 16px; border-radius: 6px; border: 1px solid var(--border); min-height: 140px; height: 320px; max-width: 100%; overflow: auto; box-sizing: border-box; user-select: text; -webkit-user-select: text; outline: none; }
+        .src-log-box:focus { border-color: #0f62fe; }
+        .decoded-log-box, .src-log-box { counter-reset: ln; }
+        .decoded-log-box > .ll, .src-log-box > .ll { display: grid; grid-template-columns: 3.6em minmax(0, 1fr); min-height: 1.6em; counter-increment: ln; cursor: pointer; }
+        .decoded-log-box > .ll::before, .src-log-box > .ll::before { content: counter(ln); text-align: right; padding-right: 10px; color: #8d8d8d; user-select: none; -webkit-user-select: none; }
+        .decoded-log-box > .ll > .t, .src-log-box > .ll > .t { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; min-width: 0; }
+        .src-log-box > .ll > .t { white-space: pre-wrap; }
+        .decoded-log-box > .ll.rcl, .src-log-box > .ll.rcl { box-shadow: inset 3px 0 0 #da1e28; }
+        .decoded-log-box > .ll.rcl::before, .src-log-box > .ll.rcl::before { color: #ff8389; font-weight: 700; }
+        .src-log-box > .ll.rcl::before { color: #da1e28; }
+        .decoded-log-box > .ll.mark { background: rgba(255, 213, 0, 0.22); }
+        .src-log-box > .ll.mark { background: rgba(255, 213, 0, 0.45); }
+        .decoded-log-box { position: relative; background: #0f172a; color: #e2e8f0; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.6; padding: 14px 16px; border-radius: 6px; border: 1px solid #1e293b; min-height: 140px; height: 320px; max-height: none; max-width: 100%; resize: both; overflow-y: auto; overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin-top: 10px; user-select: text; -webkit-user-select: text; box-sizing: border-box; }
+        .decoded-highlight-red { color: #ff4d4f; font-weight: 700; background: rgba(255, 77, 79, 0.18); padding: 1px 5px; border-radius: 3px; border: 1px solid rgba(255, 77, 79, 0.4); user-select: text; -webkit-user-select: text; }
+
+        /* Floating Unclipped Return Code Tooltip */
+        .global-floating-tooltip {
+            position: fixed;
+            z-index: 99999999;
+            display: none;
+            max-width: 420px;
+            background: #0f172a;
+            color: #f8fafc;
+            border-radius: 8px;
+            padding: 14px 18px;
+            font-size: 0.84rem;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.5;
+            box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.65), 0 8px 16px -2px rgba(0, 0, 0, 0.5);
+            border: 1.5px solid #38bdf8;
+            pointer-events: none;
+        }
+
+        /* Interactive Return Code Hover Badges matching red output theme */
+        .rc-hover-badge {
+            display: inline-block;
+            color: #ff4d4f;
+            background: rgba(255, 77, 79, 0.18);
+            border: 1px solid rgba(255, 77, 79, 0.4);
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .rc-hover-badge:hover, .rc-hover-badge:focus {
+            background: rgba(255, 77, 79, 0.35);
+            border-color: rgba(255, 77, 79, 0.8);
+            color: #ff7875;
+        }
+
+
+        .sequence-box {
+            background: #fefce8;
+            border: 1px solid #fde047;
+            border-left: 5px solid #ca8a04;
+            border-radius: 6px;
+            padding: 16px 18px;
+            margin-top: 14px;
+        }
+        .sequence-title {
+            font-weight: 700;
+            font-size: 0.88rem;
+            color: #854d0e;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .sequence-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            counter-reset: seq-counter;
+        }
+        .sequence-step {
+            position: relative;
+            padding-left: 28px;
+            font-size: 0.92rem;
+            color: #1e293b;
+            line-height: 1.5;
+        }
+        .sequence-step::before {
+            counter-increment: seq-counter;
+            content: counter(seq-counter);
+            position: absolute;
+            left: 0;
+            top: 1px;
+            background: #ca8a04;
+            color: #ffffff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .reference-table-view { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-top: 24px; }
+        .ref-filter { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; margin-bottom: 14px; }
+        table.ref-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        table.ref-table th, table.ref-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        table.ref-table th { background: #f8fafc; font-weight: 700; color: #374151; font-size: 0.78rem; text-transform: uppercase; }
+        table.ref-table tr:hover { background: #f0f7ff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>IBM i IAS Log and GSKit</h1>
+            <p>Parses and decodes IAS admin server logs and GSKit errors, including EBCDIC parameters.</p>
+        </div>
+
+        <div class="search-card">
+            <div class="search-mode-tabs" role="tablist">
+                <button class="tab-btn active" role="tab" aria-selected="true" id="tabAdmin3" onclick="setMode('admin3')">1. IAS Admin Log (TLS)</button>
+                <button class="tab-btn" role="tab" aria-selected="false" id="tabGsk" onclick="setMode('gsk')">2. GSKit / API Return Codes</button>
+                <button class="tab-btn" role="tab" aria-selected="false" id="tabDirectory" onclick="setMode('directory')">3. Complete Matrix Directory (500+)</button>
+            </div>
+
+            <div id="searchControls">
+                <div id="modeGuidance" class="mode-guidance">
+                    <div class="mode-guidance-title">Mode 1: IAS Admin Server Log Analyzer (TLS) &amp; EBCDIC Hex Decoder</div>
+                    <div>Paste log blocks from any IAS admin server log (<code>SystemOut.log</code>, <code>SystemErr.log</code>, messages). Decodes every ProgramParameter (EBCDIC CP037), resolves each API call and return code from the reference tables, and lists GSKit/TLS errors found in the log.</div>
+                </div>
+
+                <div class="input-group">
+                    <label id="inputLabel" for="symptomInput">Paste IAS admin server log lines (SystemOut / SystemErr / TLS errors):</label>
+                    <textarea id="symptomInput" rows="5" placeholder="Paste IAS admin server log lines, e.g.:&#10;[1/1/26, 10:00:00:000 CET] 00000001 SystemOut O user: QSECOFR / function: qycu_listCertificatesJ / rc: 6&#10;[1/1/26, 10:00:00:001 CET] 00000001 SystemOut O 0 : ProgramParameter ( input: F1F5F900 / output length: 0 / output:  )&#10;[1/1/26, 10:00:00:001 CET] 00000001 SystemOut O 2 : ProgramParameter ( input:  / output length: 4 / output: 00000006 )"></textarea>
+                </div>
+
+                <div id="modeWarning" class="mode-warning" role="alert"></div>
+
+                <div class="samples" id="sampleRow">
+                    <span>Log Presets:</span>
+                    <button class="sample-btn" onclick="setSampleIasRc6()">qycu_listCertificatesJ (RC 6)</button>
+                    <button class="sample-btn" onclick="setSampleIasRc16()">qycu_open_key_db (RC 16)</button>
+                    <button class="sample-btn" onclick="setSampleIasMulti()">Several calls + GSKit error</button>
+                </div>
+
+                <div class="btn-row">
+                    <button class="btn-primary" onclick="performSearch()">Search</button>
+                    <button class="btn-secondary" onclick="clearResults()">Clear</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="results" class="results-container"></div>
+
+        <div id="directorySection" class="reference-table-view" style="display:none;">
+            <h3 style="margin-bottom:8px;">Complete DCM & GSKit Code Reference Matrix (500+ Codes)</h3>
+            <p style="color:var(--text-secondary); font-size:0.88rem; margin-bottom:12px;">Unified real-time matrix covering all 9 Manager Service Programs, 95+ Utility Functions, 107 QYCU API Return Codes, and 187 GSKKM/GSKit Return Codes.</p>
+            
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;" id="domainFilterChips">
+                <button class="sample-btn" style="background:#0f62fe; color:#fff; border-color:#0f62fe;" onclick="filterByDomainChip('ALL', this)">All Codes (500+)</button>
+                <button class="sample-btn" onclick="filterByDomainChip('GSKit Key Management', this)">GSKit Key Management (gskkmerr.h)</button>
+                <button class="sample-btn" onclick="filterByDomainChip('GSKit SSL / TLS', this)">GSKit SSL / TLS (gskssl.h)</button>
+                <button class="sample-btn" onclick="filterByDomainChip('QYCU Return Code', this)">QYCU API Return Codes</button>
+                <button class="sample-btn" onclick="filterByDomainChip('Application', this)">Application Manager</button>
+                <button class="sample-btn" onclick="filterByDomainChip('Store', this)">Store & Passwords</button>
+                <button class="sample-btn" onclick="filterByDomainChip('Certificate', this)">Certificate Lifecycle</button>
+                <button class="sample-btn" onclick="filterByDomainChip('Local Certificate', this)">Local CA</button>
+                <button class="sample-btn" onclick="filterByDomainChip('Hardware', this)">Hardware Crypto</button>
+                <button class="sample-btn" onclick="filterByDomainChip('Revocation', this)">Revocation & CRL</button>
+            </div>
+
+            <input type="text" id="dirFilterInput" class="ref-filter" placeholder="Search anything, e.g. RC7027500, 0x19F, QYCU_RECEIVE.*CERT" oninput="filterDirectory()">
+            <div id="dirFilterNote" style="display:none; margin:8px 0; padding:8px 12px; border-radius:6px; font-size:0.88rem;"></div>
+            
+            <div style="max-height: 520px; overflow-y: auto;">
+                <table class="ref-table" id="directoryTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortDirectoryTable(0)" style="cursor:pointer;" title="Click to sort">Type / Category &#8597;</th>
+                            <th onclick="sortDirectoryTable(1)" style="cursor:pointer;" title="Click to sort">Service Program / Source &#8597;</th>
+                            <th onclick="sortDirectoryTable(2)" style="cursor:pointer;" title="Click to sort">Code / Value &#8597;</th>
+                            <th onclick="sortDirectoryTable(3)" style="cursor:pointer;" title="Click to sort">Symbolic Name / Constant &#8597;</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dirTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Viewport-anchored Floating Tooltip Container -->
+    <div id="globalTooltip" class="global-floating-tooltip"></div>
+
+    <script>
+const DCM_DB = {
+    "programs":  {
+                     "QYCUHDWMGR":  {
+                                        "name":  "Hardware Device Manager",
+                                        "localFailures":  {
+
+                                                          },
+                                        "entryPoints":  {
+                                                            "4000000":  "QYCU_CHANGECRYPTODEVICEASSIGNMENT",
+                                                            "6000000":  "QYCU_GETCRYPTODEVICESFORCERT",
+                                                            "1000000":  "QYCU_GETCRYPTODEVICELIST",
+                                                            "3000000":  "QYCU_ADDCRYPTODEVICEASSIGNMENT",
+                                                            "5000000":  "QYCU_GETALLCRYPTODEVICESBYCERT",
+                                                            "7000000":  "QYCU_REMOVECRYPTODEVICEASSIGNMENT",
+                                                            "2000000":  "QYCU_GETOTHERCRYPTODEVICES"
+                                                        }
+                                    },
+                     "QYCUCTMGR":  {
+                                       "name":  "Certificate Manager",
+                                       "localFailures":  {
+
+                                                         },
+                                       "entryPoints":  {
+                                                           "6000000":  "QYCU_DELETECERTIFICATEREQUEST",
+                                                           "32000000":  "QYCU_LISTCAFILES",
+                                                           "10000000":  "QYCU_LISTCERTIFICATEREQUESTS",
+                                                           "24000000":  "QYCU_LISTCERTIFICATESWITHKEYINHARDWARE",
+                                                           "18000000":  "QYCU_CHECKFORBASE64CERTIFICATE",
+                                                           "15000000":  "QYCU_EXPORTCERTIFICATETOSTORE",
+                                                           "30000000":  "QYCU_CHECKCERTIFICATEEXPIRATION",
+                                                           "27000000":  "QYCU_RENEWCERTIFICATE",
+                                                           "31000000":  "QYCU_IMPORTCERTIFICATEWITHLABEL",
+                                                           "5000000":  "QYCU_DELETECERTIFICATE",
+                                                           "28000000":  "QYCU_CHECKFORX509CERTIFICATE",
+                                                           "8000000":  "QYCU_IMPORTCERTIFICATE",
+                                                           "5":  "QYCU_OKAYTODELETEORREMOVETRUST",
+                                                           "17000000":  "QYCU_EXPORTCERTIFICATEWITHOUTKEYTOSTORE",
+                                                           "12000000":  "QYCU_RETRIEVECERTIFICATEINFORMATION",
+                                                           "22000000":  "QYCU_CREATESTOREANDCERTIFICATEREQUEST",
+                                                           "25000000":  "QYCU_VALIDATECERTIFICATE",
+                                                           "2000000":  "QYCU_CREATELOCALCERTIFICATE",
+                                                           "33000000":  "QYCU_LISTCACERTIFICATEFORPOPULATE",
+                                                           "34000000":  "QYCU_POPULATETRUSTCACERTIFICATE",
+                                                           "7000000":  "QYCU_EXPORTCERTIFICATE",
+                                                           "35000000":  "QYCU_RETRIEVEPOPULATECERTIFICATEINFORMATION",
+                                                           "1000000":  "QYCU_ADDCERTIFICATETRUST",
+                                                           "19000000":  "QYCU_RETRIEVECACERTIFICATEINFORMATION",
+                                                           "20000000":  "QYCU_ADDCRLASSOCIATIONTOCA",
+                                                           "11000000":  "QYCU_REMOVECERTIFICATETRUST",
+                                                           "16000000":  "QYCU_EXPORTCERTIFICATEWITHOUTKEY",
+                                                           "14000000":  "QYCU_REMOVECERTIFICATEREQUESTFILE",
+                                                           "23000000":  "QYCU_EXPORTALLCERTIFICATESWITHOUTKEYTOSTORE",
+                                                           "26000000":  "QYCU_VALIDATECACERTIFICATE",
+                                                           "4000000":  "QYCU_CREATESTOREANDCERTIFICATE",
+                                                           "3000000":  "QYCU_CREATENONLOCALCERTIFICATE",
+                                                           "29000000":  "QYCU_PREVIEWCERTIFICATEINFORMATION",
+                                                           "13000000":  "QYCU_RETRIEVECERTIFICATEREQUESTINFORMATION",
+                                                           "9000000":  "QYCU_LISTCERTIFICATES",
+                                                           "21000000":  "QYCU_REMOVECRLASSOCIATIONFROMCA"
+                                                       }
+                                   },
+                     "QYCUUCMGR":  {
+                                       "name":  "User Certificate Manager",
+                                       "localFailures":  {
+
+                                                         },
+                                       "entryPoints":  {
+                                                           "18000000":  "QYCU_SETDIGITALIDCONFIGINFO",
+                                                           "1000000":  "QYCU_USERCERTCREATEFROMOTHERBROWSER",
+                                                           "9000000":  "QYCU_USERCERTRETRIEVEFORCURRENT",
+                                                           "95":  "YCU_PARSEUSERCERT",
+                                                           "12000000":  "QYCU_USERGENANDSIGNCERTREQUEST",
+                                                           "90":  "YCU_FINDCERTUSER",
+                                                           "4000000":  "QYCU_USERCERTASSIGN_2",
+                                                           "6000000":  "QYCU_USERCERTGETVALIDITYPERIOD",
+                                                           "14000000":  "QYCU_USERCERTEXPLIST",
+                                                           "5000000":  "QYCU_USERCERTREMOVE",
+                                                           "80":  "YCU_ADDUSERCERT",
+                                                           "2000000":  "QYCU_USERCERTCREATEFROMMSIEBROWSER",
+                                                           "8000000":  "QYCU_USERCERTRETRIEVE",
+                                                           "13000000":  "QYCU_USERSIGNCERTREQUEST",
+                                                           "10":  "YCU_CREATEUSRSPCOBJECT",
+                                                           "17000000":  "QYCU_RETRIEVEDIGITALIDCONFIGINFO",
+                                                           "40":  "YCU_CONVERTBROWSERINFO",
+                                                           "3000000":  "QYCU_USERCERTASSIGN",
+                                                           "10000000":  "QYCU_USERCERTLIST",
+                                                           "70":  "YCU_REMOVEUSERCERT",
+                                                           "50":  "YCU_CONVERTTOPKCS7",
+                                                           "16000000":  "QYCU_REMOVEDIGITALIDCONFIGINFO",
+                                                           "11000000":  "QYCU_USERCERTLISTFORCURRENT",
+                                                           "60":  "YCU_GETUSERCERTLIST",
+                                                           "7000000":  "QYCU_USERCERTREMOVEFORCURRENT",
+                                                           "15000000":  "QYCU_USERCERTEXPLISTFORCURRENT"
+                                                       }
+                                   },
+                     "QYCUGENMGR":  {
+                                        "name":  "General DCM/PKIX Manager",
+                                        "localFailures":  {
+
+                                                          },
+                                        "entryPoints":  {
+                                                            "4000000":  "QYCU_UPDATEPKIXCAURL",
+                                                            "20":  "YCU_REMOVEURLENTRY",
+                                                            "1000000":  "QYCU_DCMSTARTUP",
+                                                            "3000000":  "QYCU_RETRIEVEPKIXCAURL",
+                                                            "30":  "YCU_RETRIEVEURLENTRY",
+                                                            "2000000":  "QYCU_REMOVEPKIXCAURL",
+                                                            "10":  "YCU_INSERTURLENTRY"
+                                                        }
+                                    },
+                     "QYCULCAMGR":  {
+                                        "name":  "Local Certificate Authority Manager",
+                                        "localFailures":  {
+
+                                                          },
+                                        "entryPoints":  {
+                                                            "1000000":  "QYCU_CREATELOCALCA",
+                                                            "9000000":  "QYCU_GETCACERTIFICATE",
+                                                            "12000000":  "QYCU_RETRIEVELOCALCACERTIFICATEINFORMATION",
+                                                            "2":  "YCU_CERT_OPEN",
+                                                            "4000000":  "QYCU_UPDATELOCALCA",
+                                                            "6000000":  "QYCU_RECEIVECACERT",
+                                                            "5000000":  "QYCU_GETLOCALCAPOLICY",
+                                                            "2000000":  "QYCU_DELETELOCALCA",
+                                                            "8000000":  "QYCU_SETLOCALCAPOLICY",
+                                                            "1":  "YCU_NO_CERT_FILE",
+                                                            "3":  "YCU_CERT_READ",
+                                                            "3000000":  "QYCU_EXPORTLOCALCA",
+                                                            "10000000":  "QYCU_GETISSUECLIENTPOLICY",
+                                                            "4":  "YCU_CONVERT_CERT",
+                                                            "11000000":  "QYCU_EXPORTLOCALCATOSTORE",
+                                                            "7000000":  "QYCU_RECEIVESERVERCERT"
+                                                        }
+                                    },
+                     "QYCUCRLMGR":  {
+                                        "name":  "Certificate Revocation List Manager",
+                                        "localFailures":  {
+
+                                                          },
+                                        "entryPoints":  {
+                                                            "4000000":  "QYCU_REMOVECRLLOCATION",
+                                                            "1000000":  "QYCU_ADDCRLLOCATION",
+                                                            "3000000":  "QYCU_LISTCRLLOCATION",
+                                                            "5000000":  "QYCU_UPDATECRLLOCATION",
+                                                            "2000000":  "QYCU_GETCRLLOCATION",
+                                                            "2":  "ADD_UPDATE_CRL_LOCATION"
+                                                        }
+                                    },
+                     "QYCUAPPMGR":  {
+                                        "name":  "Application Manager",
+                                        "localFailures":  {
+
+                                                          },
+                                        "entryPoints":  {
+                                                            "1000000":  "QYCU_APPLIST",
+                                                            "9000000":  "QYCU_APPLISTUSINGSYSTEMSTORE",
+                                                            "12000000":  "QYCU_APPREMOVE",
+                                                            "4000000":  "QYCU_APPREMOVECERT",
+                                                            "6000000":  "QYCU_APPSETCATRUST",
+                                                            "14000000":  "QYCU_APPUPDATEDEFINITION",
+                                                            "5000000":  "QYCU_APPASSIGNCERT",
+                                                            "2000000":  "QYCU_APPLISTFORCATRUST",
+                                                            "8000000":  "QYCU_APPLISTTRUSTINGCA",
+                                                            "13000000":  "QYCU_APPREGISTER",
+                                                            "3000000":  "QYCU_APPLISTCAS",
+                                                            "10000000":  "QYCU_APPLISTUSINGOBJECTSIGNSTORE",
+                                                            "16000000":  "QYCU_APPVALIDATE",
+                                                            "11000000":  "QYCU_APPGETSELECTEDINFO",
+                                                            "7000000":  "QYCU_APPLISTASSIGNEDCERT",
+                                                            "15000000":  "QYCU_APPLISTFORSIGNING"
+                                                        }
+                                    },
+                     "QYCUYDOMGR":  {
+                                        "name":  "Object Signing Manager",
+                                        "localFailures":  {
+
+                                                          },
+                                        "entryPoints":  {
+                                                            "4000000":  "QYCU_VERIFYSIGNATUREBATCH",
+                                                            "8000000":  "QYCU_VERIFYSIGNATUREINBATCH",
+                                                            "6000000":  "QYCU_BROWSEDIRECTORY",
+                                                            "1000000":  "QYCU_SIGNOBJECT",
+                                                            "3000000":  "QYCU_SIGNOBJECTBATCH",
+                                                            "5000000":  "QYCU_RETRIEVESIGNATURE",
+                                                            "7000000":  "QYCU_SIGNOBJECTINBATCH",
+                                                            "2000000":  "QYCU_VERIFYSIGNATURE"
+                                                        }
+                                    },
+                     "QYCUCSMGR":  {
+                                       "name":  "Certificate Store Manager",
+                                       "localFailures":  {
+
+                                                         },
+                                       "entryPoints":  {
+                                                           "4000000":  "QYCU_SETCERTIFICATESTOREDEFAULTCERTIFICATE",
+                                                           "6000000":  "QYCU_STOREVERIFYFILE",
+                                                           "1000000":  "QYCU_CHANGECERTIFICATESTOREPASSWORD",
+                                                           "3000000":  "QYCU_DELETECERTIFICATESTORE",
+                                                           "5000000":  "QYCU_STOREVERIFY",
+                                                           "7000000":  "QYCU_RESETCERTIFICATESTOREPASSWORD",
+                                                           "2000000":  "QYCU_CREATECERTIFICATESTORE"
+                                                       }
+                                   },
+                    "QYCDCUSG":  {
+                                      "name":  "Digital Certificate Usage Service Program",
+                                      "localFailures":  {
+
+                                                        },
+                                      "entryPoints":  {
+                                                          "100":  "QYCD_APP_NOT_REGISTERED",
+                                                          "200":  "QYCD_APP_ID_INVALID",
+                                                          "300":  "QYCD_CERT_NOT_ASSIGNED",
+                                                          "400":  "QYCD_CERT_STORE_INACCESSIBLE"
+                                                      }
+                                  },
+                    "QTMMCUTL":  {
+                                      "name":  "IBM i SMTP Mail Client & Utilities Service Program",
+                                      "localFailures":  {
+
+                                                        },
+                                      "entryPoints":  {
+                                                          "C2M1601":  "C_SIGNAL_CONDITION_OCCURRED",
+                                                          "1601":     "C_SIGNAL_CONDITION_OCCURRED"
+                                                      }
+                                  }
+                },
+   "qycuretcodes":  {
+                         "4080":  "YCU_RC_VALIDATE_SELF_SIGNED",
+                         "-961":  "YCU_RENAME_CERT_FILE",
+                         "4021":  "YCU_RC_SEC_APP_REMOVE_APP",
+                         "4096":  "YCU_RC_YDO_OBJECT_NOT_FOUND",
+                         "4013":  "YCU_RC_SEC_APP_RMV_CERT_USAGE",
+                         "4000":  "YCU_RC_BAD_INPUT_PARAMETER",
+                         "3952":  "YCU_RC_RENAME_NEW_ERROR",
+                         "4057":  "YCU_RC_CRL_PORT_NUM_REQUIRED",
+                         "3912":  "YCU_RC_SOURCE_FILE_NO_EXIST",
+                         "3857":  "YCU_RC_ORGNAME_REQUIRED",
+                         "4066":  "YCU_RC_CRYPTO_RTV_RESOURCES",
+                         "3974":  "YCU_RC_ENVVAR_REQUIRED",
+                         "3947":  "YCU_RC_POLFILE_CREATE_ERROR",
+                         "3976":  "YCU_RC_EXPIREDATE_REQUIRED",
+                         "3850":  "YCU_RC_RESETPW_NOT_ALLOWED",
+                         "3944":  "YCU_RC_VALID_EXCEEDS_CA_EXPIRATION",
+                         "4009":  "YCU_RC_APPLICATION_ID_REQUIRED",
+                         "4056":  "YCU_RC_CRL_CONNECT_TYPE_REQUIRED",
+                         "4007":  "YCU_RC_FUNC_NOT_AT_THIS_TIME",
+                         "4055":  "YCU_RC_CRL_LDAP_SERVER_REQUIRED",
+                         "4022":  "YCU_RC_SEC_APP_UPDATE_APP",
+                         "-99":  "YCU_RC_UNEXPECTED_ERROR",
+                         "4020":  "YCU_RC_SEC_APP_ADD_APP",
+                         "3936":  "YCU_RC_POLFILE_READ_ERROR",
+                         "3973":  "YCU_RC_NEWPASSWORD_REQUIRED",
+                         "-951":  "YCU_RENAME_CAREQ_FILE",
+                         "3939":  "YCU_RC_LISTKEYS_ZERO_KEYS",
+                         "3969":  "YCU_RC_KEYRING_FILE_REQ",
+                         "4049":  "YCU_RC_CRL_UPDATE_LOCATION",
+                         "3968":  "YCU_RC_IMPORT_FILE_REQ",
+                         "4101":  "YCU_RC_YDO_NO_OBJECTS",
+                         "4064":  "YCU_RC_CRYPTO_NO_DEVICES",
+                         "4082":  "YCU_RC_VALIDATE_NO_TRUSTED_CAS",
+                         "3946":  "YCU_RC_FILENAME_CONFLICT_ERROR2",
+                         "4027":  "YCU_RC_SEC_NO_LIST_CAS",
+                         "4053":  "YCU_RC_CRL_LIST_LOCATIONS",
+                         "4050":  "YCU_RC_CRL_REMOVE_LOCATION",
+                         "3858":  "YCU_RC_VALID_TOO_LONG",
+                         "3865":  "YCU_RC_NULL_CERT_REQ",
+                         "3970":  "YCU_RC_KEYLABEL_REQ",
+                         "4098":  "YCU_RC_YDO_VERIFY_SIGNATURE",
+                         "3940":  "YCU_RC_CHECKEXPIRE_ZERO_KEYS",
+                         "3925":  "YCU_RC_POLFILE_OPEN_ERROR",
+                         "3933":  "YCU_RC_FILE_ALREADY_EXIST",
+                         "3926":  "YCU_RC_POLFILE_WRITE_ERROR",
+                         "4081":  "YCU_RC_VALIDATE_NOT_TRUSTED",
+                         "4051":  "YCU_RC_CRL_GET_LOCATION",
+                         "3864":  "YCU_RC_COMMNAME_SRV_REQUIRED",
+                         "4024":  "YCU_RC_SEC_APP_EXISTS",
+                         "4004":  "YCU_RC_PREV_REG",
+                         "4065":  "YCU_RC_CRYPTO_LIST_DEVICES",
+                         "4001":  "YCU_RC_INSUF_INPUT_PARAMETERS",
+                         "-3":  "YCU_RC_USER_CERT_NOT_FOUND",
+                         "4002":  "YCU_RC_BAD_FUNCTION_REQUEST",
+                         "4008":  "YCU_RC_NO_APPS",
+                         "3972":  "YCU_RC_ARMOR_PASSWORD_REQ",
+                         "4017":  "YCU_RC_SEC_APP_LST_APP_BYCERT",
+                         "4048":  "YCU_RC_CRL_ADD_LOCATION",
+                         "4067":  "YCU_RC_CRYPTO_DEVICE_LIST_REQUIRED",
+                         "4003":  "YCU_RC_NO_VAL_CERT",
+                         "3948":  "YCU_RC_POLFILE_CONVERSION_ERROR",
+                         "4015":  "YCU_RC_SEC_APP_RMV_CA_TRUST",
+                         "4010":  "YCU_RC_TRUST_REQ",
+                         "-902":  "YCU_RENAME_CA_FILE",
+                         "3843":  "YCU_RC_SHORT_STATE",
+                         "4018":  "YCU_RC_SEC_APP_UPD_CERT_USAGE",
+                         "-1":  "YCU_RC_USRPRF_NOT_FOUND",
+                         "3891":  "YCU_RC_EXISTS_EXPORTFILE",
+                         "3860":  "YCU_RC_PASSWORD_REQUIRED",
+                         "3975":  "YCU_RC_CERTREQ_FILE_REQ",
+                         "3892":  "YCU_RC_EXISTS_IMPORTFILE",
+                         "4014":  "YCU_RC_SEC_APP_ADD_CA_TRUST",
+                         "3859":  "YCU_RC_COUNTRY_REQUIRED",
+                         "3945":  "YCU_RC_KEYDB_FILENAME_ERROR",
+                         "3856":  "YCU_RC_COMMNAME_CA_REQUIRED",
+                         "4097":  "YCU_RC_YDO_SIGN_OBJECT",
+                         "4058":  "YCU_RC_CRL_LOGIN_PWD_TOO_LONG",
+                         "3846":  "YCU_RC_BAD_KEYRING_FILENAME",
+                         "4052":  "YCU_RC_CRL_NO_LOCATIONS",
+                         "3984":  "YCU_RC_CERT_NOT_FOUND3",
+                         "3845":  "YCU_RC_AUTH_PROB",
+                         "3956":  "YCU_RC_CA_NO_CREATE_CLIENT",
+                         "3943":  "YCU_RC_FILENAME_CONFLICT_ERROR",
+                         "-992":  "YCU_SWAP_USER",
+                         "3861":  "YCU_RC_MISSING_INPUT",
+                         "3913":  "YCU_RC_DEST_FILE_ALREADY_EXIST",
+                         "4100":  "YCU_RC_YDO_BROWSE_DIRECTORY",
+                         "4011":  "YCU_RC_SEC_APP_RTV_CERT_USAGE",
+                         "4099":  "YCU_RC_YDO_RETRIEVE_SIGNATURE",
+                         "4023":  "YCU_RC_CA_IN_USE",
+                         "4012":  "YCU_RC_SEC_APP_LABEL_TOO_BIG",
+                         "3953":  "YCU_RC_RENAME_EXISTING_ERROR",
+                         "4016":  "YCU_RC_SEC_APP_LST_APP_BYCA",
+                         "-2":  "YCU_RC_NOT_AUTH_USRPRF",
+                         "4068":  "YCU_RC_CRYPTO_DEVICE_NAME_REQUIRED",
+                         "3949":  "YCU_RC_POLFILE_LOCK_ERROR",
+                         "-999":  "YCU_RC_LAST_ENTRY",
+                         "3932":  "YCU_RC_KDB_FILE_ALREADY_EXIST2",
+                         "0":  "YCU_RC_SUCCESS",
+                         "4083":  "YCU_RC_VALIDATE_NO_CERT_ASSIGNED",
+                         "4059":  "YCU_RC_CRL_SERVER_LOGIN_DN_TOO_LONG",
+                         "3849":  "YCU_RC_PASSWORD_NOTEQUAL",
+                         "3985":  "YCU_RC_LDAP_MAPPING_NOT_DEFINED",
+                         "3844":  "YCU_RC_BAD_VALIDITY",
+                         "4054":  "YCU_RC_CRL_LOCATION_REQUIRED",
+                         "3971":  "YCU_RC_EXPORT_FILE_REQ",
+                         "3941":  "YCU_RC_COUNTRYNAME_REQUIRED"
+                     },
+    "gskkmerr":  {
+                     "313":  "GSKKM_WEBDB_PK_chgpw_and_armor",
+                     "384":  "#define GSKKM_ERR_INDEX_NOT_FOUND",
+                     "31":  "GSKKM_ERR_CRYPTO_UNSUPPORTED_ALGORITHM",
+                     "117":  "GSKKM_ERR_ISSUING_CERTIFICATE",
+                     "59":  "GSKKM_ERR_NUMBER_SIZE",
+                     "363":  "#define GSKKM_PKCS12_CERTTYPE_UNSUP",
+                     "5":  "GSKKM_ERR_DATABASE",
+                     "53":  "GSKKM_ERR_VALIDATION_KEY_UNKNOWN_CRITICAL_EXTENSION",
+                     "47":  "GSKKM_ERR_VALIDATION_KEY_IS_REVOKED",
+                     "100":  "GSKKM_ERR_REQKEY_FOR_CERT_NULL",
+                     "329":  "GSKKM_ERR_RENAME_STASH_FILE",
+                     "78":  "GSKKM_ERR_FILE_OPEN",
+                     "308":  "GSKKM_ERR_StashKdbPwd",
+                     "89":  "GSKKM_ERR_DN_TAG_NULL",
+                     "108":  "GSKKM_ERR_INVALID_DN_INPUT",
+                     "310":  "GSKKM_ERR_NoTrustedDNs",
+                     "39":  "GSKKM_ERR_VALIDATION_KEY_VALIDITY",
+                     "110":  "GSKKM_ERR_LABEL_LIST_CORRUPT",
+                     "325":  "GSKKM_ERR_CPY_OBJ",
+                     "51":  "GSKKM_ERR_VALIDATION_ISSUER_ALTERNATIVE_NAME",
+                     "344":  "GSKKM_ERR_CCA_KEYID",
+                     "13":  "GSKKM_ERR_DATABASE_WRITE",
+                     "23":  "GSKKM_ERR_DATABASE_LDAP",
+                     "72":  "GSKKM_ERR_UNSUPPORTED_OPTION",
+                     "45":  "GSKKM_ERR_VALIDATION_KEY_SIGNATURE",
+                     "14":  "GSKKM_ERR_DATABASE_VALIDATION",
+                     "103":  "GSKKM_ERR_KEYREC_PRIVATE_KEY_NULL",
+                     "87":  "GSKKM_ERR_BASE64_ENCODING",
+                     "49":  "GSKKM_ERR_VALIDATION_KEY_PRIVATE_KEY_USAGE_PERIOD",
+                     "116":  "GSKKM_ERR_KDB2KYR",
+                     "81":  "GSKKM_ERR_FILE_OPEN_NOT_EXIST",
+                     "125":  "GSKKM_ERR_NO_HDW_ALG",
+                     "3":  "GSKKM_ERR_ASN_INITIALIZATION",
+                     "75":  "GSKKM_ERR_CMDCAT_OPEN",
+                     "351":  "GSKKM_ERR_HARDWARE_KEYSIZE_2_LARGE",
+                     "301":  "GSKKM_WEBDB_InvalidVersion",
+                     "94":  "GSKKM_ERR_KEYPAIRDB_NOT_EXIST",
+                     "101":  "GSKKM_ERR_KEYDB_PRIVATE_KEY_NULL",
+                     "85":  "GSKKM_ERR_BASE64_INVALID_DATA",
+                     "314":  "GSKKM_WEBDB_webdb_findarmorstring",
+                     "114":  "GSKKM_ERR_PBE_ALG_UNSUPPORT",
+                     "21":  "GSKKM_ERR_DATABASE_DUPLICATE_KEY",
+                     "362":  "#define GSKKM_PKCS12_CONTENT_TYPE_UNSUP",
+                     "24":  "GSKKM_ERR_CRYPTO",
+                     "370":  "#define GSKKM_MULTDN_SLOT_OVERFLOW",
+                     "52":  "GSKKM_ERR_VALIDATION_KEY_USAGE",
+                     "345":  "GSKKM_ERR_CCA_DESIGNATE",
+                     "43":  "GSKKM_ERR_VALIDATION_KEY_MISSING_REQUIRED_EXTENSIONS",
+                     "383":  "#define GSKKM_ERR_INDEX_EXISTS",
+                     "340":  "GSKKM_ERR_CCA",
+                     "309":  "GSKKM_ERR_RecoverKdbPwd",
+                     "331":  "GSKKM_ERR_RENEW_CERT_ISSUER",
+                     "32":  "GSKKM_ERR_CRYPTO_INPUT_GREATER_THAN_MODULUS",
+                     "20":  "GSKKM_ERR_DATABASE_KEY_INTEGRITY",
+                     "73":  "GSKKM_ERR_GET_TIME",
+                     "361":  "#define GSKKM_PKCS12_MULTIPLE_AUTHSAFES_UNSUP",
+                     "8":  "GSKKM_ERR_DATABASE_CREATE",
+                     "29":  "GSKKM_ERR_CRYPTO_DIGEST",
+                     "347":  "GSKKM_ERR_CCA_CIPHER_OUTPUTTOOLARGE",
+                     "2":  "GSKKM_ERR_ASN",
+                     "62":  "GSKKM_ERR_PASSWORD_EXPIRATION_TIME",
+                     "33":  "GSKKM_ERR_CRYPTO_UNSUPPORTED_MODULUS_SIZE",
+                     "84":  "GSKKM_ERR_FILE_REMOVE",
+                     "107":  "GSKKM_ERR_UNDEFINED_KEY_TYPE",
+                     "58":  "GSKKM_ERR_NULL_PARAMETER",
+                     "112":  "GSKKM_ERR_PKCS12_PWD_CORRUPTION",
+                     "48":  "GSKKM_ERR_VALIDATION_KEY_AUTHORITY_KEY_IDENTIFIER",
+                     "390":  "#define GSKKM_ERR_DIR_INDEX_ERROR",
+                     "326":  "GSKKM_ERR_SWAP_USER",
+                     "42":  "GSKKM_ERR_VALIDATION_KEY_ISSUER_NOT_FOUND",
+                     "65":  "GSKKM_ERR_THREAD_WAIT_FOR_EXIT",
+                     "302":  "GSKKM_WEBDB_WrongAlgorithmID1",
+                     "395":  "#define GSKKM_ERR_NO_ACX_INSTALLED",
+                     "35":  "GSKKM_ERR_VALIDATION_KEY",
+                     "60":  "GSKKM_ERR_OLD_PASSWORD",
+                     "315":  "GSKKM_WEBDB_PK_chgpw_and_dearmor",
+                     "115":  "GSKKM_ERR_KYR2KDB",
+                     "34":  "GSKKM_ERR_VALIDATION",
+                     "126":  "GSKKM_ERR_VALIDATION_DUP_COMMON_NAME",
+                     "104":  "GSKKM_ERR_KEYREC_CERTIFICATE_NULL",
+                     "28":  "GSKKM_ERR_CRYPTO_VERIFY",
+                     "76":  "GSKKM_ERR_ERRCAT_OPEN",
+                     "382":  "#define GSKKM_ERR_INDEX_DAMAGED",
+                     "50":  "GSKKM_ERR_VALIDATION_SUBJECT_ALTERNATIVE_NAME",
+                     "317":  "GSKKM_ERR_FileRead",
+                     "330":  "GSKKM_ERR_RENEW_CERT_NOT_FOUND",
+                     "106":  "GSKKM_ERR_INVALID_KEYDB_NAME",
+                     "80":  "GSKKM_ERR_FILE_OPEN_TO_WRITE",
+                     "19":  "GSKKM_ERR_DATABASE_PASSWORD_CORRUPTION",
+                     "10":  "GSKKM_ERR_DATABASE_DELETE",
+                     "9":  "GSKKM_ERR_DATABASE_ALREADY_EXISTS",
+                     "346":  "GSKKM_ERR_CCA_INVALIDKEYSTORE",
+                     "57":  "GSKKM_ERR_PARAMETER",
+                     "321":  "GSKKM_ERR_NotEnoughSpace",
+                     "64":  "GSKKM_ERR_THREAD_CREATE",
+                     "327":  "GSKKM_ERR_SWAP_BACK",
+                     "319":  "GSKKM_ERR_GetDNInCharacterFormat",
+                     "12":  "GSKKM_ERR_DATABASE_READ",
+                     "119":  "GSKKM_ERR_WEBDB_DATA_BAD_FORMAT",
+                     "99":  "GSKKM_ERR_KEYDB_TRUSTCA_NULL",
+                     "113":  "GSKKM_ERR_EXPORT_TYPE",
+                     "93":  "GSKKM_ERR_KEYDB_NOT_EXIST",
+                     "367":  "#define GSKKM_PKCS7_CONTENT_TYPE_UNSUP",
+                     "1":  "GSKKM_ERR_UNKNOWN",
+                     "66":  "GSKKM_ERR_IO",
+                     "303":  "GSKKM_WEBDB_ProbablyWrongPassword",
+                     "82":  "GSKKM_ERR_FILE_OPEN_NOT_ALLOWED",
+                     "306":  "GSKKM_ERR_GET_CERTIFICATE_BY_DN",
+                     "41":  "GSKKM_ERR_VALIDATION_KEY_VALIDITY_PRIVATE_KEY_USAGE",
+                     "311":  "GSKKM_ERR_NoMatchingKeyRecord",
+                     "37":  "GSKKM_ERR_VALIDATION_KEY_WRONG_VERSION",
+                     "111":  "GSKKM_ERR_INVALID_PKCS12_DATA",
+                     "91":  "GSKKM_ERR_DN_C_NULL",
+                     "365":  "#define GSKKM_PKCS12_DIGEST_ERROR",
+                     "79":  "GSKKM_ERR_FILE_OPEN_TO_READ",
+                     "68":  "GSKKM_ERR_PKCS11",
+                     "360":  "#define GSKKM_PKCS12_VERSION_UNSUP",
+                     "318":  "GSKKM_ERR_NotSystemState",
+                     "118":  "GSKKM_ERR_FIND_ISSUER_CHAIN",
+                     "18":  "GSKKM_ERR_DATABASE_CORRUPTION",
+                     "90":  "GSKKM_ERR_DN_CN_NULL",
+                     "366":  "#define GSKKM_PKCS12_PRIVATE_KEYPAIR_MISMATCH",
+                     "121":  "GSKKM_ERR_EXPIRE_DAYS_TOO_LARGE",
+                     "56":  "GSKKM_ERR_MUTEX",
+                     "341":  "GSKKM_ERR_CCA_RESOLVE",
+                     "83":  "GSKKM_ERR_FILE_WRITE",
+                     "92":  "GSKKM_ERR_INVALID_DB_HANDLE",
+                     "71":  "GSKKM_ERR_MEMORY_ALLOCATE",
+                     "0":  "GSKKM_OK",
+                     "305":  "GSKKM_WEBDB_WrongAlgorithmID2",
+                     "11":  "GSKKM_ERR_DATABASE_NOT_OPENED",
+                     "105":  "GSKKM_ERR_CRLS_NULL",
+                     "16":  "GSKKM_ERR_DATABASE_INVALID_PASSWORD",
+                     "77":  "GSKKM_ERR_FILENAME_NULL",
+                     "25":  "GSKKM_ERR_CRYPTO_ENGINE",
+                     "123":  "GSKKM_ERR_PWD_NO_NUMBER",
+                     "54":  "GSKKM_ERR_VALIDATION_KEY_PAIR",
+                     "343":  "GSKKM_ERR_CCA_ALLOC",
+                     "6":  "GSKKM_ERR_DATABASE_OPEN",
+                     "67":  "GSKKM_ERR_LOAD",
+                     "324":  "GSKKM_ERR_Bsafe_Call",
+                     "40":  "GSKKM_ERR_VALIDATION_KEY_VALIDITY_PERIOD",
+                     "307":  "GSKKM_ERR_Base64Conversion",
+                     "353":  "GSKKM_ERR_CERT_WITH_HDWPRIVKEY_FOUND",
+                     "27":  "GSKKM_ERR_CRYPTO_SIGN",
+                     "30":  "GSKKM_ERR_CRYPTO_PARAMETER",
+                     "96":  "GSKKM_ERR_PASSWORD_CHANGE_MATCH",
+                     "312":  "GSKKM_WEBDB_ConversionError",
+                     "97":  "GSKKM_ERR_KEYDB_NULL",
+                     "364":  "#define GSKKM_PKCS12_BAG_TYPE_UNKNOWN",
+                     "380":  "#define GSKKM_ERR_INDEX_NOT_AUTH",
+                     "352":  "GSKKM_ERR_CCA_CARD_NO_MEMORY",
+                     "4":  "GSKKM_ERR_ASN_PARAMETER",
+                     "46":  "GSKKM_ERR_VALIDATION_KEY_ROOT_KEY_NOT_TRUSTED",
+                     "120":  "GSKKM_ERR_WEBDB_NOTHING_TO_WRITE",
+                     "74":  "GSKKM_ERR_CREATE_MUTEX",
+                     "98":  "GSKKM_ERR_REQKEYDB_NULL",
+                     "70":  "GSKKM_ERR_DB_TABLE_CORRUPTED",
+                     "381":  "#define GSKKM_ERR_INDEX_LOCKED",
+                     "17":  "GSKKM_ERR_DATABASE_INVALID_FILE_TYPE",
+                     "69":  "GSKKM_ERR_NOT_INITIALIZED",
+                     "88":  "GSKKM_ERR_BASE64_DECODING",
+                     "385":  "#define GSKKM_ERR_INDEX_NO_ENTRY",
+                     "349":  "GSKKM_ERR_CCA_DEV_VOFF",
+                     "55":  "GSKKM_ERR_VALIDATION_CRL",
+                     "22":  "GSKKM_ERR_DATABASE_PASSWORD_ENCRYPTION",
+                     "44":  "GSKKM_ERR_VALIDATION_KEY_BASIC_CONSTRAINTS",
+                     "328":  "GSKKM_ERR_CHGOWN_OBJ",
+                     "323":  "GSKKM_ERR_Parsing_Certificate_Chain",
+                     "109":  "GSKKM_ERR_KEY_GET_BY_LABEL",
+                     "61":  "GSKKM_ERR_NEW_PASSWORD",
+                     "322":  "GSKKM_ERR_NotEnoughSpaceForChain",
+                     "342":  "GSKKM_ERR_CCA_MATDEV",
+                     "15":  "GSKKM_ERR_DATABASE_INVALID_VERSION",
+                     "102":  "GSKKM_ERR_KEYDB_DEFAULT_KEY_NULL",
+                     "86":  "GSKKM_ERR_BASE64_INVALID_MSGTYPE",
+                     "350":  "GSKKM_ERR_CCA_DUPLABEL",
+                     "26":  "GSKKM_ERR_CRYPTO_ALGORITHM",
+                     "122":  "GSKKM_ERR_PWD_TOO_SHORT",
+                     "36":  "GSKKM_ERR_VALIDATION_DUPLICATE_EXTENSIONS",
+                     "38":  "GSKKM_ERR_VALIDATION_KEY_EXTENSIONS_REQUIRED",
+                     "316":  "GSKKM_ERR_ChangeObjectAuthority",
+                     "7":  "GSKKM_ERR_DATABASE_RE_OPEN",
+                     "348":  "GSKKM_ERR_CCA_DEV_UNAVAIL",
+                     "63":  "GSKKM_ERR_THREAD",
+                     "124":  "GSKKM_ERR_PWD_NO_CONTROL_KEY",
+                     "95":  "GSKKM_ERR_PWDFILE_NOT_EXIST"
+                 },
+    "utilityFunctions":  {
+                             "25500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETREQUESTCERTIFICATEITEM_2"
+                                       },
+                             "10500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_BASE64DECODEBUFTOBUF"
+                                       },
+                             "101000":  {
+                                            "category":  "Hardware Device Utility",
+                                            "name":  "QYCU_LIST_CRYPTO_DEVICES"
+                                        },
+                             "28000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_REMOVECRLASSOCIATION"
+                                       },
+                             "27000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_ISSUECERT"
+                                       },
+                             "57000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_GETSTASHFILENAME"
+                                       },
+                             "3000":  {
+                                          "category":  "Application Utility",
+                                          "name":  "QYCU_ASSIGNCERTTOAPP"
+                                      },
+                             "92000":  {
+                                           "category":  "Certificate Revocation List Utility",
+                                           "name":  "QYCU_LOCK_CRL_VLDL"
+                                       },
+                             "14500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CREATESELFSIGNED"
+                                       },
+                             "74500":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CONVERT_DATA_TO_ASCII"
+                                       },
+                             "22500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCERTIFICATESTATUS"
+                                       },
+                             "20500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXTRACTFILETOBUF3"
+                                       },
+                             "72000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_TOD_ERROR2"
+                                       },
+                             "17500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXPORTCERT"
+                                       },
+                             "31500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_VALIDATECERT"
+                                       },
+                             "19000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXTRACTCERTDATA"
+                                       },
+                             "55000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_OPENCERTIFICATESTORE2"
+                                       },
+                             "50000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_SETDEFAULTCERT"
+                                       },
+                             "10000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_ADDCRLASSOCIATION"
+                                       },
+                             "90000":  {
+                                           "category":  "Certificate Revocation List Utility",
+                                           "name":  "QYCU_CREATE_CRL_VLDL"
+                                       },
+                             "81000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_READ_POLICY2"
+                                       },
+                             "82000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_READ_POLICY3"
+                                       },
+                             "56000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CONVETRKDBTOKYR"
+                                       },
+                             "73000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_ALLOCATE_IOVEC2"
+                                       },
+                             "26700":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_IMPORTCERTWITHLABEL"
+                                       },
+                             "75000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CONVERT_DATA_TO_JOB_CCSID"
+                                       },
+                             "60000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_STASHPASSWORD"
+                                       },
+                             "26500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_IMPORTCERT"
+                                       },
+                             "100000":  {
+                                            "category":  "Hardware Device Utility",
+                                            "name":  "QYCU_RTV_CRYPTO_RESOURCES"
+                                        },
+                             "13000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CHECKIFTHEREANDSTORE"
+                                       },
+                             "21000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCERTIFICATEITEM"
+                                       },
+                             "22000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCERTIFICATELABELLIST"
+                                       },
+                             "71500":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_TOD_ERROR"
+                                       },
+                             "54000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_OPENCERTIFICATESTORE"
+                                       },
+                             "84000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_FLUSH_POLICY"
+                                       },
+                             "91000":  {
+                                           "category":  "Certificate Revocation List Utility",
+                                           "name":  "QYCU_FIND_CRL_VLDL"
+                                       },
+                             "73500":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_MALLOC_STORAGE"
+                                       },
+                             "59000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CREATECERTSTORE"
+                                       },
+                             "16000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_DELETEREQUESTCERT"
+                                       },
+                             "11500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CHANGECRYPTODEVICELIST"
+                                       },
+                             "11000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_BASE64ENCODEBUFTOBUF"
+                                       },
+                             "23000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCERTSIGNERS"
+                                       },
+                             "30500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_SETCERTIFICATETRUSTSTATUS"
+                                       },
+                             "85000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_FLUSH_POLICY2"
+                                       },
+                             "86000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_FLUSH_POLICY3"
+                                       },
+                             "28500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_REMOVECRLASSOCIATION2"
+                                       },
+                             "74000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CREATE_USRSPC_OBJECT"
+                                       },
+                             "93000":  {
+                                           "category":  "Certificate Revocation List Utility",
+                                           "name":  "QYCU_RTV_VLDL_ENTRY"
+                                       },
+                             "62000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_OPENCERTIFICATESTORE4"
+                                       },
+                             "12000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CHECKFORBASE64FILE"
+                                       },
+                             "13500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CHECKIFTHEREANDSTORE2"
+                                       },
+                             "29000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_REMOVEPRIVATEKEYINFO"
+                                       },
+                             "21500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCERTIFICATEITEM_2"
+                                       },
+                             "14000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CREATECERTREQ"
+                                       },
+                             "53000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CHANGESTASHFILEPASSWORD"
+                                       },
+                             "19500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXTRACTFILETOBUF"
+                                       },
+                             "23500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCERTSIGNERS2"
+                                       },
+                             "80000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_READ_POLICY"
+                                       },
+                             "72500":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_ALLOCATE_IOVEC1"
+                                       },
+                             "58000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_GETREQUESTFILENAME"
+                                       },
+                             "17000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_ENCRYPTWITHPUBLICKEY"
+                                       },
+                             "70000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_RENAME"
+                                       },
+                             "70500":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CHGOWN"
+                                       },
+                             "24000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETCRLASSOCIATION"
+                                       },
+                             "30000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_RETRIEVECERTITEM"
+                                       },
+                             "87000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_CHGOWN_POLICY"
+                                       },
+                             "18000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXPORTCERTDATA"
+                                       },
+                             "29500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_RENEWCERT"
+                                       },
+                             "51000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_OPENCERTIFICATESTORE3"
+                                       },
+                             "63000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_GETCERTSTOREPASSWORD"
+                                       },
+                             "12500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CHECKFORX509CERT"
+                                       },
+                             "1000":  {
+                                          "category":  "Application Utility",
+                                          "name":  "QYCU_UPDATEAPPCATRUST"
+                                      },
+                             "24500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GET1STCERTWITHPRIVATEKEY"
+                                       },
+                             "15000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_CREATESIGNEDCERT"
+                                       },
+                             "83000":  {
+                                           "category":  "Local Certificate Authority Utility",
+                                           "name":  "QYCU_CREATE_POLICY"
+                                       },
+                             "26000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETREQUESTCERTIFICATELABELLIST"
+                                       },
+                             "18500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXPORTCERT_2"
+                                       },
+                             "71000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CPYOBJ"
+                                       },
+                             "27500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_RECEIVECERT"
+                                       },
+                             "2000":  {
+                                          "category":  "Application Utility",
+                                          "name":  "QYCU_REMOVEAPPSASSIGNEDCERT"
+                                      },
+                             "15500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_DELETECERT"
+                                       },
+                             "25000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_GETREQUESTCERTIFICATEITEM"
+                                       },
+                             "52000":  {
+                                           "category":  "Certificate Store Utility",
+                                           "name":  "QYCU_CERTSTOREPASSWORD"
+                                       },
+                             "31000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_STORECACERTIFICATE"
+                                       },
+                             "20000":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_EXTRACTFILETOBUF2"
+                                       },
+                             "16500":  {
+                                           "category":  "Certificate Utility",
+                                           "name":  "QYCU_ENCRYPTWITHPRIVATEKEY"
+                                       },
+                             "100":  {
+                                         "category":  "Application Utility",
+                                         "name":  "QYCU_RTVAPPS"
+                                     }
+                         }
+};
+        // Comprehensive GSKSSL Extended Codes Mapping
+        const GSK_CODES = {
+            "0": "GSK_OK",
+            "1": "GSK_INVALID_HANDLE",
+            "2": "GSK_API_NOT_AVAILABLE",
+            "3": "GSK_INTERNAL_ERROR",
+            "4": "GSK_INSUFFICIENT_STORAGE",
+            "5": "GSK_KEYFILE_IO_ERROR",
+            "6": "GSK_KEYFILE_CERT_EXPIRED",
+            "7": "GSK_KEYFILE_DUPLICATE_KEY",
+            "8": "GSK_KEYFILE_DUPLICATE_LABEL",
+            "9": "GSK_BAD_KEY_LABEL_NAME",
+            "10": "GSK_KEYFILE_DATABASE_CORRUPT",
+            "11": "GSK_KEY_RING_EMPTY",
+            "12": "GSK_BAD_KEYFILE_PASSWORD",
+            "13": "GSK_KEYFILE_INVALID_FORMAT",
+            "14": "GSK_CERT_VALIDATION_ERROR",
+            "16": "GSKKM_ERR_DATABASE_INVALID_PASSWORD",
+            "20": "GSKKM_ERR_DATABASE_BAD_SIGNATURE",
+            "24": "GSKKM_ERR_CRYPTO",
+            "202": "GSK_KEYFILE_NOT_FOUND",
+            "403": "GSK_ERROR_NO_CERTIFICATE",
+            "406": "GSK_ERROR_NO_CIPHERS",
+            "407": "GSK_ERROR_NO_CERTIFICATE",
+            "408": "GSK_ERROR_BAD_CERTIFICATE",
+            "410": "GSK_ERROR_BAD_KEY",
+            "412": "GSK_ERROR_UNSUPPORTED",
+            "414": "GSK_ERROR_BAD_DATE",
+            "415": "GSK_ERROR_BAD_PEER",
+            "428": "GSK_ERROR_TLS_VERSION_NOT_SUPPORTED",
+            "6000": "GSK_AS400_ERROR_NOT_TRUSTED",
+            "6001": "GSK_AS400_ERROR_ALGO_NOT_SUPPORTED",
+            "6002": "GSK_AS400_ERROR_LENGTH_NOT_SUPPORTED",
+            "6003": "GSK_AS400_ERROR_NO_KEYRING_OR_PWD",
+            "6004": "GSK_AS400_ERROR_NO_ACCESS_KEYRING",
+            "6005": "GSK_AS400_ERROR_DUPLICATE_KEY_RING",
+            "6006": "GSK_AS400_ERROR_NO_AVAILABLE_KEY_RING",
+            "6007": "GSK_AS400_ERROR_APPLICATION_NOT_REGISTERED",
+            "6008": "GSK_AS400_ERROR_APPLICATION_DISABLED",
+            "6009": "GSK_AS400_ERROR_NO_CERTIFICATE_ASSIGNED",
+            "6010": "GSK_AS400_ERROR_NOT_INITIALIZED",
+            "6011": "GSK_AS400_ERROR_NO_CIPHERS",
+            "6012": "GSK_AS400_ERROR_TIMED_OUT",
+            "6013": "GSK_AS400_ERROR_INVALID_USAGE",
+            "6014": "GSK_AS400_ERROR_INVALID_HANDLE",
+            "6015": "GSK_AS400_ERROR_INVALID_PARAM",
+            "6016": "GSK_AS400_ERROR_NO_BUFFER_SPACE",
+            "6017": "GSK_AS400_ERROR_INVALID_BUFFER",
+            "6018": "GSK_AS400_ERROR_BAD_FLAGS",
+            "6019": "GSK_AS400_ERROR_NO_DEFAULT_CERTIFICATE",
+            "6020": "GSK_AS400_ERROR_INVALID_CERT_STRUCTURE",
+            "6021": "GSK_AS400_ERROR_BAD_SIGNATURE",
+            "6022": "GSK_AS400_ERROR_CRL_PROCESSING_ERROR",
+            "6023": "GSK_AS400_ERROR_CERT_EXPIRED",
+            "6024": "GSK_AS400_ERROR_REVOCATION_PROCESSING_ERROR"
+        };
+
+        const CP037_TABLE = {
+            "81":"a","82":"b","83":"c","84":"d","85":"e","86":"f","87":"g","88":"h","89":"i",
+            "91":"j","92":"k","93":"l","94":"m","95":"n","96":"o","97":"p","98":"q","99":"r",
+            "a2":"s","a3":"t","a4":"u","a5":"v","a6":"w","a7":"x","a8":"y","a9":"z",
+            "c1":"A","c2":"B","c3":"C","c4":"D","c5":"E","c6":"F","c7":"G","c8":"H","c9":"I",
+            "d1":"J","d2":"K","d3":"L","d4":"M","d5":"N","d6":"O","d7":"P","d8":"Q","d9":"R",
+            "e2":"S","e3":"T","e4":"U","e5":"V","e6":"W","e7":"X","e8":"Y","e9":"Z",
+            "f0":"0","f1":"1","f2":"2","f3":"3","f4":"4","f5":"5","f6":"6","f7":"7","f8":"8","f9":"9",
+            "40":" ","4b":".","6b":",","5a":"!","7e":"=","4e":"+","60":"-","5c":"*","61":"/",
+            "7d":"'","7f":'"',"5b":"$","7b":"#","7c":"@","4d":"(","5d":")","6d":"_","4c":"<",
+            "6e":">","5e":";","7a":":","6f":"?","00":""
+        };
+
+        function decodeEbcdicHex(hexStr) {
+            if (!hexStr) return "";
+            let clean = hexStr.replace(/\s+/g, "").toLowerCase();
+            let result = "";
+            let printableCount = 0;
+            let totalChars = clean.length / 2;
+
+            for (let i = 0; i < clean.length; i += 2) {
+                let byte = clean.substr(i, 2);
+                if (CP037_TABLE[byte] !== undefined) {
+                    let ch = CP037_TABLE[byte];
+                    result += ch;
+                    if (ch !== "") printableCount++;
+                } else {
+                    return "";
+                }
+            }
+            if (totalChars > 0 && (printableCount / totalChars) > 0.4) {
+                return result.replace(/\0/g, "").trim();
+            }
+            return "";
+        }
+
+        // Every field is looked up in the loaded reference tables; nothing is written per code.
+        function getReturnCodeInfo(rc) {
+            const num = parseInt(rc, 10);
+            const str = num.toString();
+            const hex = (num >>> 0).toString(16).toUpperCase().padStart(8, '0');
+            let constant = null, source = null, category = null;
+
+            if (DCM_DB.gskkmerr && DCM_DB.gskkmerr[str]) {
+                constant = DCM_DB.gskkmerr[str]; source = "gskkmerr.h"; category = "GSKit Key Management Error";
+            } else if (DCM_DB.qycuretcodes && DCM_DB.qycuretcodes[str]) {
+                constant = DCM_DB.qycuretcodes[str]; source = "qycuretcodes.H"; category = "QYCU Application Return Code";
+            } else if (GS_CODE_LOOKUP(str)) {
+                constant = GSK_CODES[str]; source = "gskssl.h"; category = "GSKit SSL/TLS Protocol Code";
+            } else if (DCM_DB.utilityFunctions && DCM_DB.utilityFunctions[str]) {
+                const u = DCM_DB.utilityFunctions[str];
+                constant = u.name; source = "qycuutl.H"; category = u.category;
+            }
+            return { code: num, hex, constant, source, category };
+        }
+
+        // Looks the logged API name up in the DCM entry-point tables (a trailing "J" is dropped on a second try)
+        function findApiEntry(funcName) {
+            const upper = (funcName || "").toUpperCase();
+            const candidates = [upper];
+            if (upper.endsWith("J")) candidates.push(upper.slice(0, -1));
+            for (const name of candidates) {
+                for (const [sp, prog] of Object.entries(DCM_DB.programs || {})) {
+                    for (const [val, epName] of Object.entries(prog.entryPoints || {})) {
+                        if (epName === name) {
+                            return { name: epName, sp, spName: prog.name, base: val, droppedJ: name !== upper };
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+        let currentMode = 'admin3';
+        const MODE_INFO = {
+            admin3: { tab: 1, label: 'IAS Admin Log (TLS)' },
+            gsk:    { tab: 2, label: 'GSKit / API Return Codes' }
+        };
+        const INPUT_KIND_LABEL = {
+            iaslog:  'an IAS admin server log snippet',
+            gsk:     'a GSKit / TLS error'
+        };
+
+        // Classifies pasted text using the same signals the search engine uses. Returns null when it can't tell.
+        function detectInputKind(text) {
+            const t = (text || '').trim();
+            if (!t) return null;
+            if (isIasAdminLog(t)) return { kind: 'iaslog', modes: ['admin3'], target: 'admin3' };
+            const lines = t.split(/\r?\n/).filter(l => l.trim());
+            if (lines.every(l => /^\s*(?:rc\s*:?\s*)?-?\d+\s*$/i.test(l))) {
+                return { kind: 'numeric', modes: ['gsk'], target: 'gsk' };
+            }
+            if (TLS_ERROR_PATTERN.test(t) || /CLIENT_SSLCHANNEL|gsk_secure_soc_init|logSSLError|ws_transport|TCPChannel/.test(t)) {
+                return { kind: 'gsk', modes: ['gsk'], target: 'gsk' };
+            }
+            return null;
+        }
+
+        function updateModeWarning() {
+            const box = document.getElementById('modeWarning');
+            if (!box) return;
+            const input = document.getElementById('symptomInput');
+            const det = currentMode === 'directory' ? null : detectInputKind(input ? input.value : '');
+            if (!det || det.modes.includes(currentMode)) {
+                box.className = 'mode-warning';
+                box.innerHTML = '';
+                return;
+            }
+            const target = MODE_INFO[det.target];
+            box.className = 'mode-warning show';
+            box.innerHTML = `
+                <span><strong>&#9888; Wrong tab?</strong> This looks like ${INPUT_KIND_LABEL[det.kind] || 'a return code'}, but you are on tab ${MODE_INFO[currentMode].tab} (${MODE_INFO[currentMode].label}). Use tab ${target.tab} (${target.label}) for the correct guidance.</span>
+                <button type="button" onclick="setMode('${det.target}')">Switch to tab ${target.tab}</button>
+            `;
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+            const searchControls = document.getElementById('searchControls');
+            const dirSection = document.getElementById('directorySection');
+            const modeGuidance = document.getElementById('modeGuidance');
+            const inputLabel = document.getElementById('inputLabel');
+            const symptomInput = document.getElementById('symptomInput');
+            const sampleRow = document.getElementById('sampleRow');
+            
+            searchControls.style.display = 'block';
+            dirSection.style.display = 'none';
+
+            if (mode === 'admin3') {
+                document.getElementById('tabAdmin3').classList.add('active');
+                modeGuidance.innerHTML = `
+                    <div class="mode-guidance-title">Mode 1: IAS Admin Server Log Analyzer (TLS) & EBCDIC Hex Decoder</div>
+                    <div>Paste log blocks from any IAS admin server log (<code>SystemOut.log</code>, <code>SystemErr.log</code>, messages). Decodes every ProgramParameter (EBCDIC CP037), resolves each API call and return code from the reference tables, and lists GSKit/TLS errors found in the log.</div>
+                `;
+                inputLabel.textContent = "Paste IAS admin server log lines (SystemOut / SystemErr / TLS errors):";
+                symptomInput.placeholder = "Paste IAS admin server log lines, e.g.:\n[1/1/26, 10:00:00:000 CET] 00000001 SystemOut O user: QSECOFR / function: qycu_listCertificatesJ / rc: 6\n[1/1/26, 10:00:00:001 CET] 00000001 SystemOut O 0 : ProgramParameter ( input: F1F5F900 / output length: 0 / output:  )\n[1/1/26, 10:00:00:001 CET] 00000001 SystemOut O 2 : ProgramParameter ( input:  / output length: 4 / output: 00000006 )";
+                sampleRow.innerHTML = `
+                    <span>Log Presets:</span>
+                    <button class="sample-btn" onclick="setSampleIasRc6()">qycu_listCertificatesJ (RC 6)</button>
+                    <button class="sample-btn" onclick="setSampleIasRc16()">qycu_open_key_db (RC 16)</button>
+                    <button class="sample-btn" onclick="setSampleIasMulti()">Several calls + GSKit error</button>
+                `;
+            } else if (mode === 'gsk') {
+                document.getElementById('tabGsk').classList.add('active');
+                modeGuidance.innerHTML = `
+                    <div class="mode-guidance-title">Mode 2: Direct GSKit & QYCU Return Code Lookup</div>
+                    <div>Lookup standalone GSKKM key management return codes (0-408), IBM i extended TLS protocol codes (6000-6024), and QYCU API return codes.</div>
+                `;
+                inputLabel.textContent = "Enter GSKit / GSKKM Return Code or QYCU API Return Code (e.g. 6, 6019, 4080):";
+                symptomInput.placeholder = "e.g. 6\nor: 6019\nor: 4080";
+                sampleRow.innerHTML = `
+                    <span>GSK Presets:</span>
+                    <button class="sample-btn" onclick="setSample('6000', 'gsk')">GSK 6000 (Not Trusted)</button>
+                    <button class="sample-btn" onclick="setSample('6019', 'gsk')">GSK 6019 (No Default Cert)</button>
+                    <button class="sample-btn" onclick="setSample('4080', 'gsk')">QYCU 4080 (Self-signed)</button>
+                `;
+            } else if (mode === 'directory') {
+                document.getElementById('tabDirectory').classList.add('active');
+                searchControls.style.display = 'none';
+                dirSection.style.display = 'block';
+                populateDirectoryTable();
+            }
+            const activeTab = document.querySelector('.tab-btn.active');
+            if (activeTab) activeTab.setAttribute('aria-selected', 'true');
+            applyCompareMode();
+            updateModeWarning();
+        }
+
+        function formatDecodedLogBlock(rawLog) {
+            if (!rawLog) return '';
+            const lines = rawLog.split(/\r?\n/);
+            const decodedLines = lines.map(line => {
+                let escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                
+                // 1. Wrap return code occurrences with hoverable red badges
+                escaped = escaped.replace(/(?:(\/\s*)?(rc|RC|return\s+code)\s*[:=]?\s*(-?\d+))/gi, (match, slash, label, num) => {
+                    const prefix = slash || '';
+                    return `${prefix}<span class="rc-hover-badge" data-rc="${num}">${label}: ${num}</span>`;
+                });
+
+                // 1b. GSKit / TLS error codes written as text
+                escaped = escaped.replace(/(GSKit\s+Error\s+is|gsk\s+error)\s+(\d+)/gi, (match, label, num) => `<span class="rc-hover-badge" data-rc="${num}">${label} ${num}</span>`);
+
+                // 2. Decode EBCDIC CP037 Hex inputs with red highlight
+                escaped = escaped.replace(/(input:\s*)([0-9A-Fa-f]{2,})/gi, (match, prefix, hex) => {
+                    const decoded = decodeEbcdicHex(hex);
+                    if (decoded && decoded.length > 0) {
+                        return `${prefix}<span class="decoded-highlight-red">${decoded}</span>`;
+                    }
+                    return match;
+                });
+
+                // 3. Decode outputs: check if 4-byte return code in hex (e.g. 00000006 -> RC 6) or EBCDIC text
+                escaped = escaped.replace(/(output:\s*)([0-9A-Fa-f]{2,})/gi, (match, prefix, hex) => {
+                    if (hex.length === 8 && hex.startsWith('0000')) {
+                        const num = parseInt(hex, 16);
+                        return `${prefix}<span class="rc-hover-badge" data-rc="${num}">${hex} (RC ${num})</span>`;
+                    }
+                    const decoded = decodeEbcdicHex(hex);
+                    if (decoded && decoded.length > 0) {
+                        return `${prefix}<span class="decoded-highlight-red">${decoded}</span>`;
+                    }
+                    return match;
+                });
+
+                return escaped;
+            });
+
+            return decodedLines.join('\n');
+        }
+
+        const MODULE_TO_PROGRAM = {
+            "QYCDRTVCTI": "QYCDCUSG",
+            "QYCDREGAPP": "QYCDCUSG",
+            "QYCDRMVAPP": "QYCDCUSG",
+            "QYCDCUSG": "QYCDCUSG",
+            "QTMMCUTL": "QTMMCUTL",
+            "QYCUAPPMGJ": "QYCUAPPMGR",
+            "QYCUCTMGJ": "QYCUCTMGR",
+            "QYCUCTMGR": "QYCUCTMGR",
+            "QYCULCAMGR": "QYCULCAMGR",
+            "QYCUAPPMGR": "QYCUAPPMGR",
+            "QYCUCSMGR": "QYCUCSMGR",
+            "QYCUHDWMGR": "QYCUHDWMGR",
+            "QYCUUCMGR": "QYCUUCMGR",
+            "QYCUGENMGR": "QYCUGENMGR",
+            "QYCUCRLMGR": "QYCUCRLMGR",
+            "QYCUYDOMGR": "QYCUYDOMGR"
+        };
+
+        const TLS_ERROR_PATTERN = /(?:GSKit\s+Error\s+is|gsk\s+error|error\s+code)\s*[:=]?\s*\d+/i;
+
+        // True for any IAS admin server log paste (SystemOut / SystemErr / messages style) that holds DCM API traces or TLS errors
+        function isIasAdminLog(text) {
+            if (/SystemOut|SystemErr|ProgramParameter/.test(text)) return true;
+            if (/function:\s*\S+/i.test(text) && /\brc:\s*-?\d+/i.test(text)) return true;
+            return TLS_ERROR_PATTERN.test(text) && /^\s*\[\d{1,2}\/\d{1,2}\/\d{2,4},/m.test(text);
+        }
+
+        // Parses an IAS admin server log into API-call events (function / rc / ProgramParameters) and TLS error findings.
+        // Everything reported is decoded from the log and looked up in the loaded reference tables.
+        function parseIasAdminLog(logText) {
+            const lines = logText.split(/\r?\n/);
+            const events = [];
+            let cur = null;
+            let lastUser = "N/A";
+            let job = "N/A";
+            let actionFailure = "";
+            const startEvent = () => {
+                cur = { user: lastUser, funcName: "N/A", rc: null, parameters: [] };
+                events.push(cur);
+            };
+
+            for (const line of lines) {
+                const uMatch = line.match(/(?:^|\s)user:\s*([^\s/]+)/i);
+                if (uMatch) lastUser = uMatch[1];
+                const jobMatch = line.match(/job:\s*([^\s\r\n]+)/i);
+                if (jobMatch) job = jobMatch[1];
+                const actMatch = line.match(/(CertificateAction\.[^\s:]+:\s*API failed)/i);
+                if (actMatch) actionFailure = actMatch[1];
+
+                const fMatch = line.match(/(?:^|\s)function:\s*([^\s/]+)/i);
+                const rMatch = line.match(/(?:^|\s|\/)rc:\s*(-?\d+)/i);
+                const cMatch = fMatch ? null : line.match(/([a-zA-Z0-9_]+)\s*\/\s*rc:\s*(-?\d+)/i);
+                if (fMatch) {
+                    startEvent();
+                    cur.funcName = fMatch[1];
+                    if (rMatch) cur.rc = parseInt(rMatch[1], 10);
+                } else if (cMatch) {
+                    startEvent();
+                    cur.funcName = cMatch[1];
+                    cur.rc = parseInt(cMatch[2], 10);
+                } else if (rMatch) {
+                    if (!cur || cur.rc !== null) startEvent();
+                    cur.rc = parseInt(rMatch[1], 10);
+                }
+
+                const pMatch = line.match(/(?:^|\s)(\d+)\s*:\s*ProgramParameter\s*\(\s*input:\s*([0-9A-Fa-f]*)\s*\/\s*output length:\s*(\d+)\s*\/\s*output:\s*([0-9A-Fa-f]*)\s*\)/i);
+                if (pMatch) {
+                    if (!cur) startEvent();
+                    cur.parameters.push({ index: parseInt(pMatch[1], 10), inputHex: pMatch[2], outLen: parseInt(pMatch[3], 10), outputHex: pMatch[4] });
+                }
+            }
+
+            for (const ev of events) {
+                // Decode each parameter: EBCDIC CP037 text, or a 4-byte signed integer output
+                for (const prm of ev.parameters) {
+                    prm.inputText = prm.inputHex ? decodeEbcdicHex(prm.inputHex) : "";
+                    if (prm.outputHex.length === 8) {
+                        prm.outputInt = parseInt(prm.outputHex, 16) | 0;
+                    } else if (prm.outputHex) {
+                        prm.outputText = decodeEbcdicHex(prm.outputHex);
+                    }
+                }
+                const pathParam = ev.parameters.find(prm => /^\/[A-Za-z0-9_$#@.\/-]+$/.test(prm.inputText));
+                ev.keystorePath = pathParam ? pathParam.inputText : "";
+                ev.info = ev.rc !== null ? getReturnCodeInfo(ev.rc) : null;
+                ev.api = ev.funcName !== "N/A" ? findApiEntry(ev.funcName) : null;
+
+                const parts = [];
+                if (ev.api) {
+                    parts.push(`${ev.funcName} matches DCM entry point ${ev.api.name} (base value ${ev.api.base}) in ${ev.api.sp} (${ev.api.spName})${ev.api.droppedJ ? ", found after dropping the trailing J" : ""}`);
+                } else if (ev.funcName !== "N/A") {
+                    parts.push(`${ev.funcName} was not found in the DCM entry-point tables`);
+                }
+                if (ev.info) {
+                    parts.push(ev.info.constant
+                        ? `it returned RC ${ev.rc} = ${ev.info.constant} (${ev.info.source})`
+                        : `it returned RC ${ev.rc}, which is not in the loaded DCM/GSKit tables`);
+                }
+                if (ev.keystorePath) parts.push(`the keystore path passed in the log is ${ev.keystorePath}`);
+                ev.explanation = parts.length ? parts.join("; ") + "." : "Only ProgramParameter values were found for this call.";
+            }
+
+            // TLS errors written as plain text ("GSKit Error is 415", "gsk error 406", "error code 402")
+            const tlsFindings = [];
+            const seen = new Set();
+            for (const line of lines) {
+                const re = /(?:GSKit\s+Error\s+is|gsk\s+error|error\s+code)\s*[:=]?\s*(\d+)/gi;
+                let m;
+                while ((m = re.exec(line)) !== null) {
+                    const key = m[1] + "|" + line.trim();
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    tlsFindings.push({ rc: parseInt(m[1], 10), info: getReturnCodeInfo(m[1]), line: line.trim() });
+                }
+            }
+
+            return { isIasAdminLog: true, raw: logText, job, actionFailure, events, tlsFindings };
+        }
+
+        function levenshtein(a, b) {
+            const matrix = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+            for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+            for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+            for (let i = 1; i <= a.length; i++) {
+                for (let j = 1; j <= b.length; j++) {
+                    const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                    matrix[i][j] = Math.min(matrix[i - 1][j] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j - 1] + cost);
+                }
+            }
+            return matrix[a.length][b.length];
+        }
+
+        function resolveNumericCode(raw, rc) {
+            const rcStr = rc.toString();
+            if (DCM_DB.gskkmerr && DCM_DB.gskkmerr[rcStr]) {
+                return {
+                    isGskCode: true,
+                    raw, rc,
+                    constant: DCM_DB.gskkmerr[rcStr],
+                    source: "gskkmerr.h",
+                    category: "GSKit Key Management Error"
+                };
+            }
+            if (GS_CODE_LOOKUP(rcStr)) {
+                return {
+                    isGskCode: true,
+                    raw, rc,
+                    constant: GSK_CODES[rcStr],
+                    source: "gskssl.h",
+                    category: "GSKit SSL/TLS Protocol Code"
+                };
+            }
+            if (DCM_DB.qycuretcodes && DCM_DB.qycuretcodes[rcStr]) {
+                return {
+                    isQycuRetCode: true,
+                    raw, rc,
+                    constant: DCM_DB.qycuretcodes[rcStr],
+                    source: "qycuretcodes.H",
+                    category: "QYCU Application Return Code"
+                };
+            }
+
+            return searchByKeyword(raw);
+        }
+
+        // Literal, case-insensitive "contains" search (no regex interpretation of the input)
+        function searchByKeyword(query) {
+            const needle = query.toLowerCase();
+            const regex = { test: (s) => String(s).toLowerCase().includes(needle) };
+
+            const matches = [];
+
+            if (DCM_DB.gskkmerr) {
+                for (const [val, name] of Object.entries(DCM_DB.gskkmerr)) {
+                    if (regex.test(name) || regex.test(val)) {
+                        matches.push({ type: "GSKit Key Management", source: "gskkmerr.h", code: val, name });
+                    }
+                }
+            }
+            for (const [val, name] of Object.entries(GSK_CODES)) {
+                if (regex.test(name) || regex.test(val)) {
+                    matches.push({ type: "GSKit SSL / TLS", source: "gskssl.h", code: val, name });
+                }
+            }
+            if (DCM_DB.qycuretcodes) {
+                for (const [val, name] of Object.entries(DCM_DB.qycuretcodes)) {
+                    if (regex.test(name) || regex.test(val)) {
+                        matches.push({ type: "QYCU Return Code", source: "qycuretcodes.H", code: val, name });
+                    }
+                }
+            }
+            if (DCM_DB.programs) {
+                for (const [sp, prog] of Object.entries(DCM_DB.programs)) {
+                    for (const [val, name] of Object.entries(prog.entryPoints)) {
+                        if (regex.test(name) || regex.test(sp) || regex.test(val)) {
+                            matches.push({ type: `Entry Point (${prog.name})`, source: sp, code: `+${val}`, name });
+                        }
+                    }
+                    for (const [val, name] of Object.entries(prog.localFailures)) {
+                        if (regex.test(name) || regex.test(sp) || regex.test(val)) {
+                            matches.push({ type: `Local Failure (${prog.name})`, source: sp, code: `+${val}`, name });
+                        }
+                    }
+                }
+            }
+            if (DCM_DB.utilityFunctions) {
+                for (const [val, u] of Object.entries(DCM_DB.utilityFunctions)) {
+                    if (regex.test(u.name) || regex.test(u.category) || regex.test(val)) {
+                        matches.push({ type: u.category, source: "qycuutl.H", code: `+${val}`, name: u.name });
+                    }
+                }
+            }
+
+            return {
+                isKeywordSearch: true,
+                query,
+                matches
+            };
+        }
+
+        function searchDcmEngine(rawInput) {
+            const trimmed = rawInput.trim();
+            if (!trimmed) return null;
+
+            if (isIasAdminLog(trimmed)) {
+                return parseIasAdminLog(trimmed);
+            }
+
+            // Handle GSKit multi-line log traces (CSP / Salesforce ticket samples)
+            const gskLogMatch = trimmed.match(/(?:GSKit Error is|gsk error|error is|error code\s*[:=]?)\s*(\d+)/i) ||
+                                (trimmed.includes("CLIENT_SSLCHANNEL") || trimmed.includes("gsk_secure_soc_init") || trimmed.includes("logSSLError") || trimmed.includes("ws_transport") || trimmed.includes("TCPChannel"));
+            if (gskLogMatch && !trimmed.startsWith("5770") && !trimmed.startsWith("5722") && !trimmed.includes("SP/")) {
+                let codeMatch = trimmed.match(/(?:error is|gsk error|code\s*[:=]?)\s*(\d+)/i);
+                let rc = codeMatch ? parseInt(codeMatch[1], 10) : null;
+                if (rc !== null) {
+                    const info = getReturnCodeInfo(rc);
+                    return {
+                        isGskCode: true,
+                        rc: rc,
+                        category: info.category || "Code not in loaded tables",
+                        source: info.source || "No matching table",
+                        constant: info.constant || `RC ${rc} (not in tables)`,
+                        rawLog: trimmed
+                    };
+                }
+            }
+
+            const pureRcRegex = /^(?:RC\s*)?(-?\d+)$/i;
+            const pureRcMatch = trimmed.match(pureRcRegex);
+            if (pureRcMatch) {
+                const rc = parseInt(pureRcMatch[1], 10);
+                return resolveNumericCode(trimmed, rc);
+            }
+
+            return searchByKeyword(trimmed);
+        }
+
+        function GS_CODE_LOOKUP(val) {
+            return GSK_CODES[val] !== undefined;
+        }
+
+        function performSearch() {
+            const input = document.getElementById("symptomInput").value;
+            const resultsContainer = document.getElementById("results");
+            resultsContainer.innerHTML = "";
+            applyCompareMode();
+            updateModeWarning();
+
+            if (!input || !input.trim()) {
+                resultsContainer.innerHTML = `<div class="result-card"><div class="result-title">No Input Provided</div><p>Please enter an IAS admin log trace or a return code in the box above.</p></div>`;
+                return;
+            }
+
+            if (isIasAdminLog(input)) {
+                const res = parseIasAdminLog(input);
+                renderIasAdminResult(res);
+                return;
+            }
+
+            const lines = input.split(/\r?\n/).filter(l => l.trim().length > 0);
+            lines.forEach((line) => {
+                const res = searchDcmEngine(line);
+                if (!res) return;
+
+                if (res.isIasAdminLog) {
+                    renderIasAdminResult(res);
+                } else if (res.isGskCode || res.isQycuRetCode) {
+                    renderGskOrQycuResult(res);
+                } else {
+                    renderKeywordResults(res);
+                }
+            });
+        }
+
+        function renderIasAdminResult(res) {
+            const resultsContainer = document.getElementById("results");
+            const card = document.createElement("div");
+            card.className = "result-card admin3-card";
+
+            const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            // One green box per distinct API call result; repeated identical calls are merged and counted.
+            const groups = [];
+            const byKey = new Map();
+            res.events.forEach(ev => {
+                if (ev.funcName === "N/A" && ev.rc === null) return;
+                const key = [ev.funcName, ev.rc, ev.keystorePath].join("|");
+                let g = byKey.get(key);
+                if (!g) { g = { ev, count: 0 }; byKey.set(key, g); groups.push(g); }
+                g.count++;
+            });
+            const row = (label, value) => `<div class="ias-row"><span>${label}</span><div>${value}</div></div>`;
+
+            const apiBoxes = groups.map(({ ev, count }) => {
+                const api = ev.api;
+                const known = ev.info && ev.info.constant;
+                const head = esc(ev.funcName) + (ev.rc !== null ? ` &bull; RC ${ev.rc}` : '') + (known ? ` &bull; ${esc(ev.info.constant)}` : '');
+                const rows = [];
+                rows.push(row('API call', api
+                    ? `<code>${esc(ev.funcName)}</code> is DCM entry point <code>${esc(api.name)}</code> (base value +${api.base}) in ${esc(api.sp)} (${esc(api.spName)})${api.droppedJ ? ', matched after dropping the trailing J' : ''}.`
+                    : `<code>${esc(ev.funcName)}</code> was not found in the DCM entry-point tables.`));
+                if (ev.rc !== null) rows.push(row('Result', known
+                    ? `RC ${ev.rc} = <code>${esc(ev.info.constant)}</code>, defined in ${esc(ev.info.source)}.`
+                    : `RC ${ev.rc} is not in the loaded DCM/GSKit tables.`));
+                if (ev.keystorePath) rows.push(row('Keystore', `<code>${esc(ev.keystorePath)}</code>`));
+                if (count > 1) rows.push(row('Seen', `${count} times in this log.`));
+                return `<div class="explanation-box ias-err${known ? '' : ' warning-tone'}">
+                    <div class="ias-err-head">${head}</div>
+                    ${rows.join('')}
+                </div>`;
+            });
+
+            const tlsBoxes = res.tlsFindings.map(f => {
+                const known = f.info && f.info.constant;
+                return `<div class="explanation-box ias-err${known ? '' : ' warning-tone'}">
+                    <div class="ias-err-head">GSKit error ${f.rc}${known ? ` &bull; ${esc(f.info.constant)}` : ''}</div>
+                    ${row('Result', known ? `GSKit error ${f.rc} = <code>${esc(f.info.constant)}</code>, defined in ${esc(f.info.source)}.` : `GSKit error ${f.rc} is not in the loaded tables.`)}
+                    ${row('Log line', esc(f.line))}
+                </div>`;
+            });
+
+            const nothing = (!apiBoxes.length && !tlsBoxes.length)
+                ? `<p style="color:var(--text-secondary);">No DCM API call (function / rc) and no GSKit error was found in this log.</p>` : '';
+
+            const errorsSection = (apiBoxes.length || tlsBoxes.length) ? `
+                <div class="ias-errors">
+                    <div class="ias-errors-title">API Errors Found in the Log</div>
+                    <div class="ias-errors-sub">${res.events.length} API call(s) in the log, ${groups.length} distinct${tlsBoxes.length ? `, plus ${tlsBoxes.length} TLS error(s)` : ''}. Repeated identical calls are merged.</div>
+                    ${apiBoxes.join('')}${tlsBoxes.join('')}
+                </div>` : '';
+
+            card.innerHTML = `
+                <div class="result-header" style="margin-bottom:6px; padding-bottom:8px;">
+                    <div>
+                        <div class="result-title">IAS Admin Log Diagnostic</div>
+                        <div class="result-sub">Job: <code>${esc(res.job)}</code>${res.actionFailure ? ' &bull; ' + esc(res.actionFailure) : ''}</div>
+                    </div>
+                    <span class="result-badge badge-admin3">IAS Admin Log</span>
+                </div>
+                ${nothing}
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px;">
+                    <strong class="decoded-label" style="font-size:0.85rem; color:#0369a1;">Decoded log stream (EBCDIC CP037 hex decoded in place, hoverable error codes):</strong>
+                    <span class="compare-hint" id="linkStatus">Locked: both logs scroll together by log line. Unlock to search again.</span>
+                    <button type="button" id="linkScrollBtn" class="link-scroll-btn" aria-pressed="false" onclick="toggleLinkedScroll()" title="Lock the pasted log and this decoded log together so both scroll to the same log line"></button>
+                </div>
+                <div class="decoded-log-box">${decodedLinesHtml(res.raw || "")}</div>
+                ${errorsSection}
+            `;            resultsContainer.appendChild(card);
+            setupLinkedScroll(res.raw || "");
+        }
+
+        // ===== Linked scrolling: pasted log and decoded (black) log =====
+        // While locked, the pasted text is shown in a read-only pane with one element per log line, built the same way as
+        // the decoded box. Hex decoding changes the text of a line (and so how it wraps and how long it is), never the
+        // number of lines, so line N in one pane is always line N in the other. A position is stored as
+        // "line number + fraction of that line" and measured from the real layout of each pane, so the same log line
+        // stays level in both panes however differently each one wraps.
+        let linkedScroll = false;
+        let leaderPane = null;
+        let logTotals = { src: 0, dec: 0 };
+
+        function isRcLine(l) { return /\brc\s*[:=]|return\s+code|gsk(?:it)?\s+error/i.test(l); }
+        function escLog(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+        function decodedLinesHtml(raw) {
+            const rawLines = raw.split(/\r?\n/);
+            return formatDecodedLogBlock(raw).split("\n")
+                .map((l, i) => `<div class="ll${isRcLine(rawLines[i] || "") ? " rcl" : ""}"><span class="t">${l}</span></div>`).join("");
+        }
+
+        // Only used at the moment of locking/unlocking, to read the line the editable textarea is showing.
+        // A textarea cannot be measured line by line, so its wrapping is reproduced in a hidden copy.
+        function inputLineMetrics(ta) {
+            const cs = getComputedStyle(ta);
+            const m = document.createElement("div");
+            m.style.cssText = "position:absolute; visibility:hidden; left:-99999px; top:0; white-space:pre-wrap; overflow-wrap:break-word; word-wrap:break-word; box-sizing:content-box;";
+            m.style.width = (ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + "px";
+            m.style.fontFamily = cs.fontFamily;
+            m.style.fontSize = cs.fontSize;
+            m.style.fontWeight = cs.fontWeight;
+            m.style.letterSpacing = cs.letterSpacing;
+            m.style.lineHeight = cs.lineHeight;
+            ta.value.split(/\r?\n/).forEach(l => {
+                const d = document.createElement("div");
+                d.textContent = l || "\u200b";
+                m.appendChild(d);
+            });
+            document.body.appendChild(m);
+            const tops = [], hs = [];
+            Array.from(m.children).forEach(d => { tops.push(d.offsetTop); hs.push(d.offsetHeight); });
+            document.body.removeChild(m);
+            return { tops, hs };
+        }
+
+        function lineMetrics(box) {
+            const lines = Array.from(box.querySelectorAll(":scope > .ll"));
+            const base = lines.length ? lines[0].offsetTop : 0;
+            return { tops: lines.map(l => l.offsetTop - base), hs: lines.map(l => l.offsetHeight) };
+        }
+
+        function metricsFor(el) {
+            return el.tagName === "TEXTAREA" ? inputLineMetrics(el) : lineMetrics(el);
+        }
+
+        // Log line at the top of a box (index plus fraction through that line).
+        function topPosition(el) {
+            const m = metricsFor(el);
+            if (!m.tops.length) return null;
+            let i = 0;
+            while (i + 1 < m.tops.length && m.tops[i + 1] <= el.scrollTop) i++;
+            return { i, frac: m.hs[i] ? Math.min(1, Math.max(0, (el.scrollTop - m.tops[i]) / m.hs[i])) : 0 };
+        }
+
+        function setPosition(el, pos) {
+            if (!pos) return;
+            const m = metricsFor(el);
+            if (!m.tops.length) return;
+            const j = Math.min(pos.i, m.tops.length - 1);
+            el.scrollTop = m.tops[j] + pos.frac * m.hs[j];
+        }
+
+        function linkedPanes() {
+            return { pane: document.getElementById("srcLogPane"), box: document.querySelector("#results .decoded-log-box") };
+        }
+
+        function updateLinkStatus(from) {
+            const status = document.getElementById("linkStatus");
+            const { pane, box } = linkedPanes();
+            if (!status || !pane || !box || !from) return;
+            const pos = topPosition(from);
+            if (!pos) return;
+            const srcLine = pane.children[pos.i], decLine = box.children[pos.i];
+            if (!srcLine || !decLine) return;
+            const a = srcLine.textContent.length, b = decLine.textContent.length;
+            status.textContent = `Locked \u2022 line ${pos.i + 1} of ${box.children.length}`
+                + (isRcLine(srcLine.textContent) ? " (rc line)" : "")
+                + ` \u2022 this line: ${a.toLocaleString()} pasted chars \u2192 ${b.toLocaleString()} decoded`
+                + ` \u2022 whole log: ${logTotals.src.toLocaleString()} \u2192 ${logTotals.dec.toLocaleString()}`;
+        }
+
+        // Only the pane the user is actually interacting with drives the other one, so the follower's own
+        // scroll events can never bounce back and cause drift.
+        function syncScroll(from) {
+            if (!linkedScroll || from !== leaderPane) return;
+            const { pane, box } = linkedPanes();
+            if (!pane || !box || !pane.clientHeight) return;
+            const to = from === pane ? box : pane;
+            const pos = topPosition(from);
+            if (!pos) return;
+            setPosition(to, pos);
+            updateLinkStatus(from);
+        }
+
+        function setupLinkedScroll(raw) {
+            const old = document.getElementById("srcLogPane");
+            if (old) old.remove();
+            const box = document.querySelector("#results .decoded-log-box");
+            if (!box) return;
+            const ta = document.getElementById("symptomInput");
+            const rawLines = raw.split(/\r?\n/);
+            const pane = document.createElement("div");
+            pane.id = "srcLogPane";
+            pane.className = "src-log-box";
+            pane.tabIndex = 0;
+            pane.setAttribute("aria-label", "Pasted log, read-only, one element per log line");
+            pane.innerHTML = rawLines.map(l => `<div class="ll${isRcLine(l) ? " rcl" : ""}"><span class="t">${escLog(l)}</span></div>`).join("");
+            ta.parentNode.appendChild(pane);
+
+            logTotals = {
+                src: rawLines.reduce((n, l) => n + l.length, 0),
+                dec: Array.from(box.children).reduce((n, l) => n + l.textContent.length, 0)
+            };
+
+            [pane, box].forEach(el => {
+                ["mouseenter", "pointerdown", "wheel", "touchstart", "focus"].forEach(ev =>
+                    el.addEventListener(ev, () => { leaderPane = el; }, { passive: true }));
+                el.addEventListener("scroll", () => syncScroll(el));
+                // Click a line to mark it in both logs (clicking again clears it); selecting text does not mark.
+                el.addEventListener("click", e => {
+                    if (String(window.getSelection()).length) return;
+                    const ll = e.target.closest(".ll");
+                    if (!ll) return;
+                    const idx = Array.prototype.indexOf.call(el.children, ll);
+                    const on = !ll.classList.contains("mark");
+                    [pane, box].forEach(p => { if (p.children[idx]) p.children[idx].classList.toggle("mark", on); });
+                });
+            });
+            updateLinkButton();
+            applyCompareMode();
+            leaderPane = pane;
+            if (linkedScroll) updateLinkStatus(pane);
+        }
+
+        function updateLinkButton() {
+            const btn = document.getElementById("linkScrollBtn");
+            if (!btn) return;
+            const linkIcon = '<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>';
+            const offIcon = '<path d="M17 7h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1 0 1.43-.98 2.63-2.31 2.98l1.46 1.46C20.69 15.97 22 14.14 22 12c0-2.76-2.24-5-5-5zm-1 4h-2.19l2 2H16zM2 4.27l3.11 3.11C3.29 8.12 2 9.91 2 12c0 2.76 2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1 0-1.59 1.21-2.9 2.76-3.07L8.73 11H8v2h2.73L13 15.27V17h1.73l4.01 4L20 19.74 3.27 3 2 4.27z"/>';
+            btn.innerHTML = `<svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor" aria-hidden="true">${linkedScroll ? linkIcon : offIcon}</svg><span>${linkedScroll ? "LOCKED" : "UNLOCKED"}</span>`;
+            btn.classList.toggle("on", linkedScroll);
+            btn.setAttribute("aria-pressed", linkedScroll ? "true" : "false");
+        }
+
+        function applyCompareMode() {
+            const { pane, box } = linkedPanes();
+            if (!box && pane) pane.remove();
+            const on = linkedScroll && currentMode === 'admin3' && !!box && !!document.getElementById("srcLogPane");
+            document.body.classList.toggle('compare-mode', on);
+        }
+
+        function toggleLinkedScroll() {
+            const ta = document.getElementById("symptomInput");
+            const { pane } = linkedPanes();
+            if (!linkedScroll) {
+                // Lock: start from the line the textarea is showing, then put the pasted pane and the black box on that same line.
+                const pos = topPosition(ta);
+                linkedScroll = true;
+                updateLinkButton();
+                applyCompareMode();
+                if (pane) {
+                    leaderPane = pane;
+                    setPosition(pane, pos);
+                    syncScroll(pane);
+                    updateLinkStatus(pane);
+                }
+            } else {
+                const pos = pane ? topPosition(pane) : null;
+                linkedScroll = false;
+                updateLinkButton();
+                applyCompareMode();
+                if (pos) setPosition(ta, pos);
+            }
+        }
+        function renderGskOrQycuResult(res) {
+            const resultsContainer = document.getElementById("results");
+            const card = document.createElement("div");
+            card.className = "result-card gsk-card";
+            const info = getReturnCodeInfo(res.rc);
+
+            card.innerHTML = `
+                <div class="result-header">
+                    <div>
+                        <div class="result-title">${res.category} &bull; RC ${res.rc} &bull; ${res.constant}</div>
+                        <div class="result-sub">Header: <code>${res.source}</code> &bull; Return Code: <code>${res.rc}</code></div>
+                    </div>
+                    <span class="result-badge badge-gsk">${res.source}</span>
+                </div>
+                <div class="decomp-grid">
+                    <div class="decomp-item">
+                        <div class="decomp-label">Defined In</div>
+                        <div class="decomp-val">${res.source}</div>
+                    </div>
+                    <div class="decomp-item">
+                        <div class="decomp-label">Category</div>
+                        <div class="decomp-val">${res.category}</div>
+                    </div>
+                    <div class="decomp-item">
+                        <div class="decomp-label">Value</div>
+                        <div class="decomp-val">${info.code} (0x${info.hex})</div>
+                    </div>
+                </div>
+                ${res.rawLog ? `
+                <div style="margin-top:14px;">
+                    <strong style="font-size:0.85rem; color:#6929c4;">Trace Log Snippet (Hoverable Error Badges):</strong>
+                    <div class="decoded-log-box">${formatDecodedLogBlock(res.rawLog)}</div>
+                </div>
+                ` : ''}
+            `;
+            resultsContainer.appendChild(card);
+        }
+        function renderKeywordResults(res) {
+            const resultsContainer = document.getElementById("results");
+            const card = document.createElement("div");
+            card.className = "result-card";
+
+            if (res.matches.length === 0) {
+                card.innerHTML = `
+                    <div class="result-header">
+                        <div class="result-title">No Direct Matches for "${res.query}"</div>
+                    </div>
+                    <p style="color:var(--text-secondary);">No exact symbolic constants or functions matched this query. Try checking the 500+ Matrix Directory or searching with partial keywords.</p>
+                `;
+            } else {
+                card.innerHTML = `
+                    <div class="result-header">
+                        <div>
+                            <div class="result-title">Keyword Search Results &bull; ${res.matches.length} Match(es)</div>
+                            <div class="result-sub">Query: "${res.query}" across all 13 reference tables</div>
+                        </div>
+                        <span class="result-badge badge-keyword">Matrix Search</span>
+                    </div>
+                    <table class="ref-table" style="margin-top:10px;">
+                        <thead>
+                            <tr>
+                                <th>Category / Type</th>
+                                <th>Source / Service Program</th>
+                                <th>Code / Value</th>
+                                <th>Symbolic Constant / Name</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${res.matches.map(m => `
+                                <tr>
+                                    <td>${m.type}</td>
+                                    <td><code>${m.source}</code></td>
+                                    <td><strong>${m.code}</strong></td>
+                                    <td><code>${m.name}</code></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+            resultsContainer.appendChild(card);
+        }
+
+        let directoryPopulated = false;
+        let selectedDomainFilter = 'ALL';
+
+        function populateDirectoryTable() {
+            if (directoryPopulated) return;
+            const tbody = document.getElementById("dirTableBody");
+            const rows = [];
+
+            // 1. GSKKM Key Management Errors
+            if (DCM_DB.gskkmerr) {
+                for (const [val, name] of Object.entries(DCM_DB.gskkmerr)) {
+                    rows.push(`
+                        <tr>
+                            <td>GSKit Key Management</td>
+                            <td>gskkmerr.h</td>
+                            <td data-val="${val}"><strong style="color:#6929c4; font-family:var(--font-mono);">${val}</strong></td>
+                            <td><code style="font-family:var(--font-mono); font-weight:600;">${name}</code></td>
+                        </tr>
+                    `);
+                }
+            }
+
+            // 2. GSK SSL / TLS Protocol Codes
+            for (const [val, name] of Object.entries(GSK_CODES)) {
+                rows.push(`
+                    <tr>
+                        <td>GSKit SSL / TLS</td>
+                        <td>gskssl.h</td>
+                        <td data-val="${val}"><strong style="color:#0043ce; font-family:var(--font-mono);">${val}</strong></td>
+                        <td><code style="font-family:var(--font-mono); font-weight:600;">${name}</code></td>
+                    </tr>
+                `);
+            }
+
+            // 3. QYCU Return Codes
+            if (DCM_DB.qycuretcodes) {
+                for (const [val, name] of Object.entries(DCM_DB.qycuretcodes)) {
+                    rows.push(`
+                        <tr>
+                            <td>QYCU Return Code</td>
+                            <td>qycuretcodes.H</td>
+                            <td data-val="${val}"><strong style="color:#0043ce; font-family:var(--font-mono);">${val}</strong></td>
+                            <td><code style="font-family:var(--font-mono); font-weight:600;">${name}</code></td>
+                        </tr>
+                    `);
+                }
+            }
+
+            // 4. Service Programs, Entry Points, and Local Failures
+            if (DCM_DB.programs) {
+                for (const [sp, prog] of Object.entries(DCM_DB.programs)) {
+                    if (prog.entryPoints) {
+                        for (const [val, name] of Object.entries(prog.entryPoints)) {
+                            rows.push(`
+                                <tr>
+                                    <td>Entry Point (${prog.name})</td>
+                                    <td>${sp}</td>
+                                    <td data-val="${val}"><strong style="color:#0f62fe; font-family:var(--font-mono);">+${val}</strong></td>
+                                    <td><code style="font-family:var(--font-mono); font-weight:600;">${name}</code></td>
+                                </tr>
+                            `);
+                        }
+                    }
+                    if (prog.localFailures) {
+                        for (const [val, name] of Object.entries(prog.localFailures)) {
+                            rows.push(`
+                                <tr>
+                                    <td>Local Failure (${prog.name})</td>
+                                    <td>${sp}</td>
+                                    <td data-val="${val}"><strong style="color:#0f62fe; font-family:var(--font-mono);">+${val}</strong></td>
+                                    <td><code style="font-family:var(--font-mono); font-weight:600;">${name}</code></td>
+                                </tr>
+                            `);
+                        }
+                    }
+                }
+            }
+
+            // 5. Utility Functions
+            if (DCM_DB.utilityFunctions) {
+                for (const [val, u] of Object.entries(DCM_DB.utilityFunctions)) {
+                    rows.push(`
+                        <tr>
+                            <td>${u.category}</td>
+                            <td>qycuutl.H</td>
+                            <td data-val="${val}"><strong style="color:#0f62fe; font-family:var(--font-mono);">+${val}</strong></td>
+                            <td><code style="font-family:var(--font-mono); font-weight:600;">${u.name}</code></td>
+                        </tr>
+                    `);
+                }
+            }
+
+            tbody.innerHTML = rows.join("");
+            directoryPopulated = true;
+            buildDirIndex();
+        }
+
+        function filterByDomainChip(domain, btn) {
+            selectedDomainFilter = domain;
+            document.querySelectorAll("#domainFilterChips button").forEach(b => {
+                b.style.background = "";
+                b.style.color = "";
+                b.style.borderColor = "";
+            });
+            btn.style.background = "#0f62fe";
+            btn.style.color = "#fff";
+            btn.style.borderColor = "#0f62fe";
+            filterDirectory();
+        }
+
+        // ===== Tab 3: universal waterfall search =====
+        // Tries successively looser methods until one finds something; the last stage (scored fuzzy ranking)
+        // always returns the closest rows, so the tab never comes back empty.
+        let dirRows = [];
+        let dirReordered = false;
+
+        function buildDirIndex() {
+            dirRows = Array.from(document.querySelectorAll("#dirTableBody tr")).map((tr, i) => {
+                tr.dataset.idx = i;
+                const valAttr = tr.children[2].getAttribute("data-val");
+                return {
+                    tr, idx: i,
+                    type: tr.children[0].textContent.trim(),
+                    source: tr.children[1].textContent.trim().toUpperCase(),
+                    val: /^-?\d+$/.test(valAttr) ? parseInt(valAttr, 10) : NaN,
+                    name: tr.children[3].textContent.trim().toUpperCase(),
+                    text: tr.textContent.toUpperCase()
+                };
+            });
+        }
+
+        function dirEsc(s) {
+            return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        }
+
+        function dirRowLabel(r) {
+            const isReturnCode = r.type.startsWith("GSKit") || r.type === "QYCU Return Code";
+            const v = isNaN(r.val) ? "" : (isReturnCode ? r.val : "+" + r.val);
+            return `${r.type} | ${r.source} | ${v} | ${r.name}`;
+        }
+
+        // Pulls program names, the reason code and the symptom-string shape out of whatever was typed or pasted.
+        function dirParseInput(raw) {
+            const up = raw.toUpperCase();
+            const programs = [];
+            (up.match(/[A-Z][A-Z0-9_]{3,}/g) || []).forEach(t => {
+                const sp = DCM_DB.programs[t] ? t : MODULE_TO_PROGRAM[t];
+                if (sp && !programs.includes(sp)) programs.push(sp);
+            });
+            // Misspelled program names (e.g. QYCULCAMGER) are corrected to the closest cataloged program (distance <= 2).
+            const corrected = [];
+            (up.match(/[A-Z][A-Z0-9_]{5,}/g) || []).forEach(t => {
+                if (DCM_DB.programs[t] || MODULE_TO_PROGRAM[t] || !/^Q/.test(t)) return;
+                let best = null, bd = 3;
+                Object.keys(DCM_DB.programs).concat(Object.keys(MODULE_TO_PROGRAM)).forEach(k => {
+                    const d = levenshtein(t, k);
+                    if (d < bd) { bd = d; best = k; }
+                });
+                const sp = best && (DCM_DB.programs[best] ? best : MODULE_TO_PROGRAM[best]);
+                if (sp && !programs.includes(sp)) { programs.push(sp); corrected.push(`${t} read as ${sp}`); }
+            });
+            // A letter O typed instead of a zero inside the reason code is read as 0.
+            const fixed = up.replace(/\bRC\s*([0-9O]+)/g, (m, d) => "RC" + d.replace(/O/g, "0"));
+            let rc = null;
+            const rcMatch = fixed.match(/\bRC\s*(\d+)/);
+            if (rcMatch) {
+                rc = parseInt(rcMatch[1], 10);
+            } else {
+                const toks = fixed.trim().split(/\s+/);
+                const nums = (fixed.match(/\b\d+\b/g) || []).filter(n => n !== "5770");
+                const last = nums.length ? nums[nums.length - 1] : null;
+                const bareNumber = toks.length === 1 && /^\d{1,10}$/.test(toks[0]);
+                if (last !== null && (programs.length || bareNumber) && /^\d{1,10}$/.test(last)) rc = parseInt(last, 10);
+            }
+            const symptomShaped = /\bRC\s*\d|\bSP\/|\bMOD\//.test(up);
+            const namedUnknown = (up.match(/\b(?:SP|MOD)\/([A-Z0-9_]+)/g) || []).some(x => {
+                const n = x.split("/")[1];
+                return !DCM_DB.programs[n] && !MODULE_TO_PROGRAM[n];
+            });
+            return { raw, up, programs, rc, symptomShaped, corrected, namedUnknown };
+        }
+
+        // Reason code = major entry point + utility function (exact or closest below, within 99) + local failure point.
+        function dirSplitRc(rc) {
+            let entry = Math.floor(rc / 1000000) * 1000000;
+            let remainder = rc - entry;
+            if (entry === 0) { entry = rc; remainder = 0; }
+            let util = null, local = null;
+            if (remainder > 0) {
+                const utils = DCM_DB.utilityFunctions || {};
+                if (utils[remainder]) {
+                    util = remainder;
+                } else {
+                    let best = -1;
+                    for (const k of Object.keys(utils)) { const n = parseInt(k, 10); if (n <= remainder && n > best) best = n; }
+                    if (best > 0 && remainder - best <= 99) { util = best; local = remainder - best; }
+                    else { local = remainder; }
+                }
+            }
+            return { rc, entry, util, local };
+        }
+
+        function dirStageComposite(p, pool, useProgram) {
+            if (p.rc === null) return null;
+            const parts = dirSplitRc(p.rc);
+            const named = useProgram && p.programs.length > 0;
+            const inProg = r => !named || p.programs.includes(r.source);
+            const matches = [];
+            pool.forEach(r => {
+                if (r.type.startsWith("Entry Point") && r.val === parts.entry && inProg(r)) matches.push({ r, score: 3, role: "entry point" });
+                else if (parts.util !== null && r.source === "QYCUUTL.H" && r.val === parts.util) matches.push({ r, score: 2, role: "utility function" });
+                else if (parts.local !== null && r.type.startsWith("Local Failure") && r.val === parts.local && inProg(r)) matches.push({ r, score: 1, role: "local failure point" });
+            });
+            if (!matches.some(m => m.role !== "local failure point")) return null;
+            const bits = [`entry point +${parts.entry}`];
+            if (parts.util !== null) bits.push(`utility function +${parts.util}`);
+            if (parts.local !== null) bits.push(`local failure point +${parts.local}`);
+            let label, level = "info";
+            if (named) label = p.corrected.length ? `Decoded as a reason code after correcting a misspelled program name. Confidence: medium.` : `Decoded as a reason code with the program named in your input. Confidence: high.`;
+            else if (p.programs.length) { label = `The program you named has no matching entry point, so it was ignored. Confidence: medium.`; level = "warn"; }
+            else if (p.namedUnknown) label = `Decoded as a reason code. The program or module in your input is not cataloged, so every program with this entry point is listed. Confidence: medium.`;
+            else label = `Decoded as a reason code. No program was given, so every program with this entry point is listed. Confidence: medium.`;
+            const lines = p.corrected.concat([`RC ${p.rc} = ${bits.join(" + ")}`]).concat(matches.map(m => `${m.role}: ${dirRowLabel(m.r)}`));
+            return { label, level, lines, matches };
+        }
+
+        function dirStageLiteral(p, pool) {
+            const f = p.up.trim();
+            if (!f) return null;
+            const matches = pool.filter(r => r.text.includes(f)).map(r => ({ r, score: 0 }));
+            return matches.length ? { label: `Exact text match. Confidence: high.`, level: "info", lines: [], matches } : null;
+        }
+
+        // Hex or leading-zero numbers: 0x1A4, 1A4, 00000006, FFFFFFFA (two's complement), plus EBCDIC text decode.
+        function dirStageNumeric(p, pool) {
+            const t = p.up.trim().replace(/\s+/g, "");
+            if (!/^(0X)?[0-9A-F]+$/.test(t)) return null;
+            const cands = [], notes = [];
+            const addCand = (n, why) => { if (!isNaN(n) && !cands.some(c => c.n === n)) { cands.push({ n, why }); } };
+            if (/^\d+$/.test(t)) addCand(parseInt(t, 10), `decimal ${parseInt(t, 10)}`);
+            const hex = t.replace(/^0X/, "");
+            if (/^0X/.test(t) || /[A-F]/.test(hex) || /^\d+$/.test(hex)) {
+                const h = parseInt(hex, 16);
+                if (isFinite(h)) {
+                    addCand(h, `hex 0x${hex} = ${h}`);
+                    if (hex.length === 8 && h >= 0x80000000) addCand(h - 0x100000000, `hex 0x${hex} as signed 32-bit = ${h - 0x100000000}`);
+                }
+            }
+            if (hex.length >= 2 && hex.length % 2 === 0) {
+                const txt = decodeEbcdicHex(hex);
+                if (txt) notes.push(`As EBCDIC (CP037) text: "${txt}"`);
+            }
+            const matches = [];
+            const why = [];
+            cands.forEach(c => {
+                const hit = pool.filter(r => r.val === c.n);
+                if (hit.length) { why.push(c.why); hit.forEach(r => { if (!matches.some(m => m.r === r)) matches.push({ r, score: 0 }); }); }
+            });
+            if (!matches.length) return null;
+            return { label: `Read as a number (${why.join("; ")}). Confidence: medium.`, level: "info", lines: notes, matches };
+        }
+
+        // Partial IAS admin log: function names, "rc:" values, "GSKit Error is N", and 8-digit hex output values.
+        function dirStageLog(p, pool) {
+            const text = p.raw;
+            const fns = [], nums = [];
+            let m;
+            const fnRe = /function:\s*([A-Za-z0-9_]+)/gi;
+            while ((m = fnRe.exec(text))) fns.push(m[1].toUpperCase().replace(/[^A-Z0-9]/g, ""));
+            const rcRe = /\brc:\s*(-?\d+)/gi;
+            while ((m = rcRe.exec(text))) nums.push({ n: parseInt(m[1], 10), why: `rc: ${m[1]}` });
+            const tlsRe = /(?:GSKit\s+Error\s+is|gsk\s+error|error\s+code)\s*[:=]?\s*(-?\d+)/gi;
+            while ((m = tlsRe.exec(text))) nums.push({ n: parseInt(m[1], 10), why: `GSKit error ${m[1]}` });
+            const outRe = /output:\s*([0-9A-F]{8})\b/gi;
+            while ((m = outRe.exec(text))) nums.push({ n: parseInt(m[1], 16), why: `output ${m[1]}` });
+            if (!fns.length && !nums.length) return null;
+
+            const matches = [], lines = [];
+            const add = (r, score) => { if (!matches.some(x => x.r === r)) matches.push({ r, score }); };
+            fns.forEach(fn => {
+                const core = fn.replace(/^Q/, "");
+                const alt = core.replace(/J$/, "");
+                pool.forEach(r => {
+                    const rn = r.name.replace(/[^A-Z0-9]/g, "");
+                    if (rn && (rn.includes(core) || (alt.length > 5 && rn.includes(alt)))) add(r, 3);
+                });
+                lines.push(`API function found in log: ${fn}`);
+            });
+            nums.forEach(c => {
+                if (c.n >= 1000000) {
+                    const comp = dirStageComposite({ programs: [], rc: c.n }, pool, false);
+                    if (comp) comp.matches.forEach(x => add(x.r, x.score));
+                } else {
+                    pool.filter(r => r.val === c.n && (r.type.startsWith("GSKit") || r.type === "QYCU Return Code")).forEach(r => add(r, 2));
+                }
+                lines.push(`Value found in log: ${c.why}`);
+            });
+            if (!matches.length) return null;
+            return { label: `Read as a (partial) IAS admin log. Confidence: medium.`, level: "info", lines, matches };
+        }
+
+        function dirStageRegex(p, pool) {
+            const src = p.raw.trim();
+            if (!/[\\^$.*+?()[\]{}|]/.test(src)) return null;
+            let re;
+            try { re = new RegExp(src, "i"); } catch (e) { return null; }
+            const matches = pool.filter(r => re.test(r.text)).map(r => ({ r, score: 0 }));
+            return matches.length ? { label: `Matched as a regular expression. Confidence: medium.`, level: "info", lines: [], matches } : null;
+        }
+
+        // Last resort: every row gets a score from several signals, the best ones are shown.
+        function dirStageFuzzy(p, pool) {
+            const skip = new Set(["SP", "MOD", "RC", "5770", "THE", "AND", "FOR"]);
+            const tokens = (p.up.match(/[A-Z0-9_]{2,}/g) || []).filter(t => !skip.has(t));
+            const nums = tokens.filter(t => /^\d+$/.test(t)).map(Number).slice(0, 10);
+            if (p.rc !== null && !nums.includes(p.rc)) nums.push(p.rc);
+            const words = [];
+            tokens.filter(t => !/^\d+$/.test(t)).forEach(t => t.split("_").forEach(w => { if (w.length >= 2 && !words.includes(w)) words.push(w); }));
+            words.length = Math.min(words.length, 25);
+            const whole = p.up.replace(/\s+/g, " ").trim().slice(0, 60);
+            const splits = nums.filter(n => n >= 1000).map(dirSplitRc);
+
+            const scored = pool.map(r => {
+                let s = 0.01;
+                const parts = r.name.split(/[^A-Z0-9]+/).filter(Boolean);
+                words.forEach(w => {
+                    if (r.name.includes(w)) s += 3 + w.length / 10;
+                    else {
+                        let best = 0;
+                        parts.concat([r.source.replace(/\..*$/, "")]).forEach(part => {
+                            const sim = 1 - levenshtein(w, part) / Math.max(w.length, part.length);
+                            if (sim > best) best = sim;
+                        });
+                        if (best >= 0.5) s += best * 2;
+                    }
+                });
+                if (p.programs.includes(r.source)) s += 2;
+                nums.forEach(n => {
+                    if (isNaN(r.val)) return;
+                    if (r.val === n) { s += 6; return; }
+                    const a = String(Math.abs(r.val)), b = String(Math.abs(n));
+                    let pre = 0; while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+                    let suf = 0; while (suf < a.length && suf < b.length && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+                    s += 0.5 * Math.max(pre, suf) + 1 / (1 + Math.log10(1 + Math.abs(r.val - n)));
+                });
+                splits.forEach(sp => {
+                    if (r.type.startsWith("Entry Point") && r.val === sp.entry) s += 2;
+                    if (r.source === "QYCUUTL.H" && r.val === sp.util) s += 1.5;
+                });
+                if (whole) s += 0.5 * (1 - levenshtein(whole, r.name) / Math.max(whole.length, r.name.length));
+                return { r, score: s };
+            });
+            scored.sort((a, b) => b.score - a.score || a.r.idx - b.r.idx);
+            const matches = scored.slice(0, 15);
+            const top = matches.slice(0, 3).map((m, i) => `${i + 1}. ${dirRowLabel(m.r)}`);
+            return {
+                label: `No exact match for this input. Showing the ${matches.length} closest rows, ranked by combined score (name words, spelling distance, shared digits, numeric closeness, reason-code split). Confidence: low.`,
+                level: "warn",
+                lines: ["Best guesses:"].concat(top),
+                matches
+            };
+        }
+
+        function filterDirectory() {
+            const raw = document.getElementById("dirFilterInput").value;
+            const note = document.getElementById("dirFilterNote");
+            const domainOk = r => selectedDomainFilter === 'ALL' || r.text.includes(selectedDomainFilter.toUpperCase());
+            const pool = dirRows.filter(domainOk);
+
+            let result = null;
+            if (raw.trim()) {
+                const p = dirParseInput(raw);
+                const stages = p.symptomShaped
+                    ? [() => dirStageComposite(p, pool, true), () => dirStageComposite(p, pool, false), () => dirStageLiteral(p, pool)]
+                    : [() => dirStageLiteral(p, pool), () => dirStageComposite(p, pool, true), () => dirStageComposite(p, pool, false)];
+                stages.push(() => dirStageNumeric(p, pool), () => dirStageLog(p, pool), () => dirStageRegex(p, pool), () => dirStageFuzzy(p, pool));
+                for (const st of stages) { result = st(); if (result) break; }
+            }
+
+            const shown = new Map();
+            if (!raw.trim()) dirRows.forEach(r => { if (domainOk(r)) shown.set(r, 0); });
+            else if (result) result.matches.forEach(m => shown.set(m.r, m.score));
+            dirRows.forEach(r => { r.tr.style.display = shown.has(r) ? "" : "none"; });
+
+            const ranked = Array.from(shown.entries()).some(e => e[1] > 0);
+            const tbody = document.getElementById("dirTableBody");
+            if (ranked) {
+                Array.from(shown.entries()).sort((a, b) => b[1] - a[1] || a[0].idx - b[0].idx).forEach(e => tbody.appendChild(e[0].tr));
+                dirReordered = true;
+            } else if (dirReordered) {
+                dirRows.forEach(r => tbody.appendChild(r.tr));
+                dirReordered = false;
+            }
+
+            if (!result) { note.style.display = "none"; return; }
+            const warn = result.level === "warn";
+            note.style.cssText = "display:block; margin:8px 0; padding:8px 12px; border-radius:6px; font-size:0.88rem;" +
+                (warn ? " background:#fff4e5; border:1px solid #ff832b; color:#8a3b00;" : " background:#f0f7ff; border:1px solid #bae0ff; color:#1e293b;");
+            note.innerHTML = `<div>${dirEsc(result.label)}</div>` +
+                (result.lines.length ? `<ul style="margin:6px 0 0 18px; font-family:var(--font-mono); font-size:0.82rem;">${result.lines.map(l => `<li>${dirEsc(l)}</li>`).join("")}</ul>` : "");
+        }
+
+        let sortDirections = [1, 1, 1, 1];
+        function sortDirectoryTable(colIndex) {
+            const tbody = document.getElementById("dirTableBody");
+            const rows = Array.from(tbody.querySelectorAll("tr"));
+            const dir = sortDirections[colIndex] === 1 ? -1 : 1;
+            sortDirections[colIndex] = dir;
+
+            rows.sort((a, b) => {
+                const cellA = a.children[colIndex];
+                const cellB = b.children[colIndex];
+                if (colIndex === 2) {
+                    const valA = parseInt(cellA.getAttribute("data-val") || cellA.textContent.replace(/[^\d-]/g,''), 10) || 0;
+                    const valB = parseInt(cellB.getAttribute("data-val") || cellB.textContent.replace(/[^\d-]/g,''), 10) || 0;
+                    return (valA - valB) * dir;
+                }
+                const textA = cellA.textContent.trim().toUpperCase();
+                const textB = cellB.textContent.trim().toUpperCase();
+                return textA.localeCompare(textB) * dir;
+            });
+
+            rows.forEach(r => tbody.appendChild(r));
+        }
+
+        function setSample(str, mode = 'gsk') {
+            setMode(mode);
+            document.getElementById("symptomInput").value = str;
+            performSearch();
+        }
+
+        // Tab 1 presets: IAS admin log API-call traces (generic user and values, no real log data)
+        function setSampleIasRc6() {
+            setMode('admin3');
+            document.getElementById('symptomInput').value =
+`[1/1/26, 10:00:00:000 CET] 00000001 SystemOut                                                    O user: QSECOFR / function: qycu_listCertificatesJ / rc: 6
+[1/1/26, 10:00:00:001 CET] 00000001 SystemOut                                                    O 0 : ProgramParameter ( input: F1F5F900 / output length: 0 / output:  )
+[1/1/26, 10:00:00:001 CET] 00000001 SystemOut                                                    O 1 : ProgramParameter ( input: 8396944B8982944B8483944B998300 / output length: 0 / output:  )
+[1/1/26, 10:00:00:001 CET] 00000001 SystemOut                                                    O 2 : ProgramParameter ( input:  / output length: 4 / output: 00000006 )`;
+            performSearch();
+        }
+
+        function setSampleIasRc16() {
+            setMode('admin3');
+            document.getElementById('symptomInput').value =
+`[1/1/26, 10:00:00:000 CET] 00000001 SystemOut                                                    O user: QSECOFR / function: qycu_open_key_db / rc: 16
+[1/1/26, 10:00:00:001 CET] 00000001 SystemOut                                                    O 0 : ProgramParameter ( input: 61D8C9C2D461E4E2C5D9C4C1E3C161C9C3E2E261C3C5D9E361E2C5D9E5C5D961C4C5C6C1E4D3E34BD2C4C200 / output length: 4 / output: 00000010 )`;
+            performSearch();
+        }
+        function setSampleIasMulti() {
+            setMode('admin3');
+            document.getElementById('symptomInput').value =
+`[1/1/26, 10:00:00:000 CET] 00000001 SystemOut                                                    O user: QSECOFR / function: qycu_validateCertificateJ / rc: 4080
+[1/1/26, 10:00:00:001 CET] 00000001 SystemOut                                                    O 0 : ProgramParameter ( input: 61D8C9C2D461E4A28599C481A38161C9C3E2E261C38599A361E28599A5859961C4C5C6C1E4D3E34BD2C4C200 / output length: 0 / output:  )
+[1/1/26, 10:00:01:000 CET] 00000001 SystemOut                                                    O user: QSECOFR / function: qycu_createLocalCertificateJ / rc: 3944
+[1/1/26, 10:00:02:000 CET] 00000001 SystemOut                                                    O user: QSECOFR / function: qycu_listCertificatesJ / rc: 6
+[1/1/26, 10:00:03:000 CET] 00000001 SystemOut                                                    O user: QSECOFR / function: qycu_listCertificatesJ / rc: 6
+[1/1/26, 10:00:04:000 CET] 00000002 SystemErr                                                    R GSKit Error is 415`;
+            performSearch();
+        }
+        function clearResults() {
+            document.getElementById("symptomInput").value = "";
+            document.getElementById("results").innerHTML = "";
+            applyCompareMode();
+            updateModeWarning();
+        }
+
+        // Warn (in orange) as soon as text is typed or pasted that belongs to a different tab
+        document.getElementById('symptomInput').addEventListener('input', updateModeWarning);
+        document.getElementById('symptomInput').addEventListener('paste', () => setTimeout(updateModeWarning, 0));
+
+        // Global Floating Tooltip Controller (Bypasses container overflow clipping)
+        function positionTooltip(badge, tooltip) {
+            const rc = badge.getAttribute('data-rc');
+            const info = getReturnCodeInfo(rc);
+            tooltip.innerHTML = `
+                <div style="font-size:0.95rem; font-weight:700; color:#38bdf8; margin-bottom:4px;">
+                    RC ${info.code} &bull; ${info.constant || 'Not in the loaded DCM/GSKit tables'}
+                </div>
+                <div style="font-size:0.78rem; color:#94a3b8; line-height:1.4;">
+                    ${info.source ? `<strong>Defined in:</strong> <code>${info.source}</code> &bull; ${info.category}<br>` : ''}
+                    <strong>Hex:</strong> 0x${info.hex}
+                </div>
+            `;
+            tooltip.style.display = 'block';
+            
+            const rect = badge.getBoundingClientRect();
+            const tipHeight = tooltip.offsetHeight || 120;
+            let top = rect.top - tipHeight - 10;
+            if (top < 10) {
+                top = rect.bottom + 10;
+            }
+            let left = rect.left + (rect.width / 2) - 180;
+            if (left < 10) left = 10;
+            if (left + 420 > window.innerWidth) left = window.innerWidth - 430;
+            
+            tooltip.style.top = top + 'px';
+            tooltip.style.left = left + 'px';
+        }
+
+        document.addEventListener('mouseover', function(e) {
+            const badge = e.target.closest('.rc-hover-badge');
+            const tooltip = document.getElementById('globalTooltip');
+            if (badge && tooltip) {
+                positionTooltip(badge, tooltip);
+            }
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            const badge = e.target.closest('.rc-hover-badge');
+            const tooltip = document.getElementById('globalTooltip');
+            if (badge && tooltip && tooltip.style.display !== 'block') {
+                positionTooltip(badge, tooltip);
+            }
+        });
+
+        document.addEventListener('mouseout', function(e) {
+            const badge = e.target.closest('.rc-hover-badge');
+            const tooltip = document.getElementById('globalTooltip');
+            if (badge && tooltip) {
+                tooltip.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
